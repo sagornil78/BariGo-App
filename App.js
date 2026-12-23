@@ -23,11 +23,9 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [isRegister, setIsRegister] = useState(false);
   const [loading, setLoading] = useState(false);
-
   const [flats, setFlats] = useState([]);
   const [isPro, setIsPro] = useState(false);
   const [payStatus, setPayStatus] = useState('free');
-
   const [flatNo, setFlatNo] = useState('');
   const [tenant, setTenant] = useState('');
   const [phone, setPhone] = useState('');
@@ -35,7 +33,6 @@ export default function App() {
   const [utility, setUtility] = useState('');
   const [paid, setPaid] = useState('');
   const [showForm, setShowForm] = useState(false);
-
   const [showPayModal, setShowPayModal] = useState(false);
   const [payMethod, setPayMethod] = useState('bKash');
   const [trxId, setTrxId] = useState('');
@@ -59,16 +56,9 @@ export default function App() {
         : await supabase.auth.signInWithPassword({ email: email.trim(), password: password.trim() });
       setLoading(false);
       if (error) return showMsg('সমস্যা', error.message);
-      if (data?.user) {
-        setUser(data.user);
-      } else {
-        showMsg('সফল', 'অ্যাকাউন্ট তৈরি হয়েছে! এবার লগইন করুন।');
-        setIsRegister(false);
-      }
-    } catch (err) {
-      setLoading(false);
-      showMsg('নেটওয়ার্ক সমস্যা', err.message);
-    }
+      if (data?.user) { setUser(data.user); }
+      else { showMsg('সফল', 'অ্যাকাউন্ট তৈরি হয়েছে! এবার লগইন করুন।'); setIsRegister(false); }
+    } catch (err) { setLoading(false); showMsg('নেটওয়ার্ক সমস্যা', err.message); }
   };
 
   const handleOpenAddForm = () => {
@@ -120,10 +110,7 @@ export default function App() {
             <Text style={s.link}>{isRegister ? 'আগে থেকেই অ্যাকাউন্ট আছে? লগইন করুন' : 'নতুন ব্যবহারকারী? ফ্রি অ্যাকাউন্ট খুলুন'}</Text>
           </TouchableOpacity>
         </View>
-        <View style={s.creditBox}>
-          <Text style={s.creditSub}>Developed by</Text>
-          <Text style={s.creditName}>{OWNER_NAME}</Text>
-        </View>
+        <View style={s.creditBox}><Text style={s.creditSub}>Developed by</Text><Text style={s.creditName}>{OWNER_NAME}</Text></View>
       </SafeAreaView>
     );
   }
@@ -131,30 +118,21 @@ export default function App() {
   return (
     <SafeAreaView style={s.container}>
       <View style={s.header}>
-        <View>
-          <Text style={s.hTitle}>🏠 {APP_NAME} {isPro ? 'PRO' : ''}</Text>
-          <Text style={s.hSub}>{isPro ? 'আনলিমিটেড প্ল্যান সক্রিয়' : `ফ্রি প্ল্যান (${flats.length}/3টি ফ্ল্যাট)`}</Text>
-        </View>
+        <View><Text style={s.hTitle}>🏠 {APP_NAME} {isPro ? 'PRO' : ''}</Text><Text style={s.hSub}>{isPro ? 'আনলিমিটেড প্ল্যান সক্রিয়' : `ফ্রি প্ল্যান (${flats.length}/3টি ফ্ল্যাট)`}</Text></View>
         <TouchableOpacity onPress={() => setUser(null)} style={s.outBtn}><Text style={s.outTxt}>লগআউট</Text></TouchableOpacity>
       </View>
-
       <ScrollView contentContainerStyle={s.pad}>
         {!isPro && (
           <TouchableOpacity style={s.proBanner} onPress={() => setShowPayModal(true)}>
             <Text style={s.proBannerTxt}>{payStatus === 'pending' ? 'আপনার 99 টাকা পেমেন্ট যাচাই চলছে...' : 'আনলিমিটেড ফ্ল্যাট যোগ করতে Pro নিন (মাত্র 99 টাকা/মাস)'}</Text>
           </TouchableOpacity>
         )}
-
         <View style={s.row}>
           <View style={[s.stat, { backgroundColor: '#E3F2FD' }]}><Text style={s.sLbl}>মোট বিল</Text><Text style={s.sVal}>৳{totalRent}</Text></View>
           <View style={[s.stat, { backgroundColor: '#E8F5E9' }]}><Text style={s.sLbl}>আদায়</Text><Text style={[s.sVal, { color: '#2E7D32' }]}>৳{totalCollected}</Text></View>
           <View style={[s.stat, { backgroundColor: '#FFEBEE' }]}><Text style={s.sLbl}>বকেয়া</Text><Text style={[s.sVal, { color: '#C62828' }]}>৳{totalDue > 0 ? totalDue : 0}</Text></View>
         </View>
-
-        <TouchableOpacity style={s.addBtn} onPress={handleOpenAddForm}>
-          <Text style={s.btnTxt}>{showForm ? 'ফর্ম বন্ধ করুন' : '+ নতুন ফ্ল্যাট / ভাড়াটিয়া যোগ করুন'}</Text>
-        </TouchableOpacity>
-
+        <TouchableOpacity style={s.addBtn} onPress={handleOpenAddForm}><Text style={s.btnTxt}>{showForm ? 'ফর্ম বন্ধ করুন' : '+ নতুন ফ্ল্যাট / ভাড়াটিয়া যোগ করুন'}</Text></TouchableOpacity>
         {showForm && (
           <View style={s.card}>
             <Text style={s.title}>নতুন ফ্ল্যাটের তথ্য দিন</Text>
@@ -167,26 +145,21 @@ export default function App() {
             <TouchableOpacity style={s.btn} onPress={addFlat}><Text style={s.btnTxt}>সেভ করুন</Text></TouchableOpacity>
           </View>
         )}
-
         <Text style={s.secTitle}>ফ্ল্যাট তালিকা ({flats.length}টি)</Text>
         {flats.map((item) => {
           const total = Number(item.rent) + Number(item.utility);
           const due = total - Number(item.paid);
           return (
             <View key={item.id} style={s.fCard}>
-              <View style={s.fTop}>
-                <Text style={s.fTitle}>{item.flat_no} - {item.tenant}</Text>
-                <Text style={[s.badge, { backgroundColor: due <= 0 ? '#C8E6C9' : '#FFCDD2', color: due <= 0 ? '#1B5E20' : '#B71C1C' }]}>{due <= 0 ? 'পরিশোধিত' : `বকেয়া: ৳${due}`}</Text>
-              </View>
+              <View style={s.fTop}><Text style={s.fTitle}>{item.flat_no} - {item.tenant}</Text><Text style={[s.badge, { backgroundColor: due <= 0 ? '#C8E6C9' : '#FFCDD2', color: due <= 0 ? '#1B5E20' : '#B71C1C' }]}>{due <= 0 ? 'পরিশোধিত' : `বকেয়া: ৳${due}`}</Text></View>
               <Text style={s.fDet}>মোবাইল: {item.phone} | মোট: ৳{total} | জমা: ৳{item.paid}</Text>
               <TouchableOpacity style={s.rBtn} onPress={() => shareReceipt(item)}><Text style={s.rTxt}>রসিদ শেয়ার করুন</Text></TouchableOpacity>
             </View>
           );
         })}
-
-        <View style={s.creditBox}>
-          <Text style={s.creditSub}>Developed by</Text>
-          <Text style={s.creditName}>{OWNER_NAME}</Text>
-        </View>
+        <View style={s.creditBox}><Text style={s.creditSub}>Developed by</Text><Text style={s.creditName}>{OWNER_NAME}</Text></View>
       </ScrollView>
-
+      <PayModal visible={showPayModal} onClose={() => setShowPayModal(false)} payNumber={PAYMENT_NUMBER} payMethod={payMethod} setPayMethod={setPayMethod} trxId={trxId} setTrxId={setTrxId} onSubmit={submitPayment} />
+    </SafeAreaView>
+  );
+}
