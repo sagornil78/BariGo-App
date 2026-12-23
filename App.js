@@ -22,21 +22,57 @@ const getCurrentMonth = () => {
 };
 
 export default function App() {
-  const [user, setUser] = useState(null), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [isRegister, setIsRegister] = useState(false), [loading, setLoading] = useState(false);
+  const [user, setUser] = useState(null), [ownerName, setOwnerName] = useState(''), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [isRegister, setIsRegister] = useState(false), [loading, setLoading] = useState(false);
   const [flats, setFlats] = useState([]), [isPro, setIsPro] = useState(false), [payStatus, setPayStatus] = useState('free'), [proExpiry, setProExpiry] = useState('');
-  const [filter, setFilter] = useState('all'), [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all'), [selectedMonth, setSelectedMonth] = useState(getCurrentMonth()), [search, setSearch] = useState('');
+  const [showProfileBox, setShowProfileBox] = useState(false), [editOwnerName, setEditOwnerName] = useState(''), [newPassword, setNewPassword] = useState('');
 
   const [flatNo, setFlatNo] = useState(''), [tenant, setTenant] = useState(''), [phone, setPhone] = useState(''), [nid, setNid] = useState('');
   const [joinDate, setJoinDate] = useState(getToday()), [billingMonth, setBillingMonth] = useState(getCurrentMonth());
-  const [advance, setAdvance] = useState(''), [rent, setRent] = useState(''), [gasBill, setGasBill] = useState(''), [currentBill, setCurrentBill] = useState('');
+  const [advance, setAdvance] = useState(''), [prevDue, setPrevDue] = useState(''), [rent, setRent] = useState(''), [gasBill, setGasBill] = useState(''), [currentBill, setCurrentBill] = useState('');
   const [moilaBill, setMoilaBill] = useState(''), [otherBill, setOtherBill] = useState(''), [paid, setPaid] = useState(''), [paidDate, setPaidDate] = useState(getToday());
   const [showForm, setShowForm] = useState(false), [editId, setEditId] = useState(null), [showPayModal, setShowPayModal] = useState(false), [payMethod, setPayMethod] = useState('bKash'), [trxId, setTrxId] = useState('');
 
   useEffect(() => { if (user) fetchData(); }, [user]);
 
+  const calcTotal = (i) => {
+    const bills = (Number(i.gas_bill) || 0) + (Number(i.current_bill) || 0) + (Number(i.moila_bill) || 0) + (Number(i.other_bill) || 0);
+    return Number(i.rent || 0) + (bills > 0 ? bills : Number(i.utility || 0)) + Number(i.prev_due || 0);
+  };
+
   const fetchData = async () => {
     const { data: f } = await supabase.from('flats').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
-    if (f) setFlats(f);
+    const currentM = getCurrentMonth();
+
+    if (f && f.length > 0) {
+      const hasCurrentMonth = f.some((item) => (item.billing_month || currentM) === currentM);
+      if (!hasCurrentMonth) {
+        const latestByFlat = {};
+        f.forEach((item) => { if (!latestByFlat[item.flat_no]) latestByFlat[item.flat_no] = item; });
+
+        const autoEntries = Object.values(latestByFlat).map((item) => {
+          const due = calcTotal(item) - Number(item.paid || 0);
+          return {
+            user_id: user.id, flat_no: item.flat_no, tenant: item.tenant, phone: item.phone || 'N/A', nid: item.nid || 'N/A',
+            join_date: item.join_date || getToday(), billing_month: currentM, advance: Number(item.advance) || 0,
+            prev_due: due > 0 ? due : 0, rent: Number(item.rent) || 0, gas_bill: Number(item.gas_bill) || 0,
+            current_bill: 0, moila_bill: Number(item.moila_bill) || 0, other_bill: Number(item.other_bill) || 0,
+            utility: (Number(item.gas_bill) || 0) + (Number(item.moila_bill) || 0) + (Number(item.other_bill) || 0),
+            paid: 0, paid_date: 'বাকি'
+          };
+        });
+
+        const { data: inserted } = await supabase.from('flats').insert(autoEntries).select();
+        if (inserted) { setFlats([...inserted, ...f]); setSelectedMonth(currentM); }
+        else { setFlats(f); }
+      } else {
+        setFlats(f);
+      }
+    } else if (f) {
+      setFlats(f);
+    }
+
+    const fallbackName = user.email ? user.email.split('@')[0] : 'বাড়ির মালিক';
     const { data: p } = await supabase.from('profiles').select('*').eq('id', user.id).single();
     if (p) {
       let activePro = p.is_pro;
@@ -48,12 +84,17 @@ export default function App() {
         }
       }
       setIsPro(activePro); setPayStatus(p.status); setProExpiry(p.pro_expiry || '');
+      if (p.owner_name) setOwnerName(p.owner_name);
+      else if (ownerName.trim()) await supabase.from('profiles').update({ owner_name: ownerName.trim() }).eq('id', user.id);
+      else setOwnerName(fallbackName);
     } else {
-      await supabase.from('profiles').insert([{ id: user.id, email: user.email, is_pro: false, status: 'free' }]);
+      const finalName = ownerName.trim() || fallbackName;
+      setOwnerName(finalName);
+      await supabase.from('profiles').insert([{ id: user.id, email: user.email, owner_name: finalName, is_pro: false, status: 'free' }]);
     }
   };
-
   const handleAuth = async () => {
+    if (isRegister && !ownerName.trim()) return showMsg('নাম দিন', 'বাড়ির মালিকের নাম লিখুন');
     if (!email.trim() || !password.trim()) return showMsg('তথ্য দিন', 'ইমেইল এবং পাসওয়ার্ড দিন');
     setLoading(true);
     try {
@@ -65,31 +106,58 @@ export default function App() {
     } catch (err) { setLoading(false); showMsg('নেটওয়ার্ক সমস্যা', err.message); }
   };
 
+  const openProfileSettings = () => {
+    setEditOwnerName(ownerName);
+    setNewPassword('');
+    setShowProfileBox(!showProfileBox);
+  };
+
+  const updateProfileAndPassword = async () => {
+    if (!editOwnerName.trim()) return showMsg('নাম দিন', 'বাড়ির মালিকের নাম খালি রাখা যাবে না');
+    const { error: nameErr } = await supabase.from('profiles').update({ owner_name: editOwnerName.trim() }).eq('id', user.id);
+    if (nameErr) return showMsg('সমস্যা', nameErr.message);
+    setOwnerName(editOwnerName.trim());
+
+    if (newPassword.trim()) {
+      if (newPassword.trim().length < 6) return showMsg('পাসওয়ার্ড ছোট', 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন');
+      const { error: passErr } = await supabase.auth.updateUser({ password: newPassword.trim() });
+      if (passErr) return showMsg('পাসওয়ার্ড পরিবর্তন হয়নি', passErr.message);
+      showMsg('সফল!', 'প্রোফাইল নাম এবং নতুন পাসওয়ার্ড উভয়ই আপডেট হয়েছে!');
+    } else {
+      showMsg('সফল!', 'প্রোফাইল নাম আপডেট হয়েছে!');
+    }
+    setNewPassword('');
+    setShowProfileBox(false);
+  };
+
   const resetForm = () => {
     setEditId(null); setFlatNo(''); setTenant(''); setPhone(''); setNid(''); setJoinDate(getToday()); setBillingMonth(getCurrentMonth());
-    setAdvance(''); setRent(''); setGasBill(''); setCurrentBill(''); setMoilaBill(''); setOtherBill(''); setPaid(''); setPaidDate(getToday()); setShowForm(false);
+    setAdvance(''); setPrevDue(''); setRent(''); setGasBill(''); setCurrentBill(''); setMoilaBill(''); setOtherBill(''); setPaid(''); setPaidDate(getToday()); setShowForm(false);
   };
 
   const handleOpenAddForm = () => {
     if (showForm) return resetForm();
-    if (!isPro && flats.length >= 3) return setShowPayModal(true);
-    setEditId(null); setJoinDate(getToday()); setBillingMonth(getCurrentMonth()); setPaidDate(getToday()); setShowForm(true);
+    const uniqueFlatsCount = new Set(flats.map((f) => f.flat_no)).size;
+    if (!isPro && uniqueFlatsCount >= 3) return setShowPayModal(true);
+    setEditId(null); setJoinDate(getToday()); setBillingMonth(selectedMonth === 'all' ? getCurrentMonth() : selectedMonth); setPaidDate(getToday()); setShowForm(true);
   };
 
   const startEdit = (item) => {
     setEditId(item.id); setFlatNo(item.flat_no); setTenant(item.tenant); setPhone(item.phone === 'N/A' ? '' : item.phone); setNid(item.nid || '');
     setJoinDate(item.join_date || getToday()); setBillingMonth(item.billing_month || getCurrentMonth());
-    setAdvance(item.advance ? String(item.advance) : ''); setRent(item.rent ? String(item.rent) : ''); setGasBill(item.gas_bill ? String(item.gas_bill) : '');
-    setCurrentBill(item.current_bill ? String(item.current_bill) : ''); setMoilaBill(item.moila_bill ? String(item.moila_bill) : '');
-    setOtherBill(item.other_bill ? String(item.other_bill) : ''); setPaid(item.paid ? String(item.paid) : ''); setPaidDate(item.paid_date || getToday()); setShowForm(true);
+    setAdvance(item.advance ? String(item.advance) : ''); setPrevDue(item.prev_due ? String(item.prev_due) : ''); setRent(item.rent ? String(item.rent) : '');
+    setGasBill(item.gas_bill ? String(item.gas_bill) : ''); setCurrentBill(item.current_bill ? String(item.current_bill) : '');
+    setMoilaBill(item.moila_bill ? String(item.moila_bill) : ''); setOtherBill(item.other_bill ? String(item.other_bill) : '');
+    setPaid(item.paid ? String(item.paid) : ''); setPaidDate(item.paid_date || getToday()); setShowForm(true);
   };
+
   const saveFlat = async () => {
     if (!flatNo || !tenant || !rent) return showMsg('তথ্য অসম্পূর্ণ', 'ফ্ল্যাট নং, ভাড়াটিয়ার নাম এবং মাসিক ভাড়া দিন');
     const g = Number(gasBill) || 0, c = Number(currentBill) || 0, m = Number(moilaBill) || 0, o = Number(otherBill) || 0, paidAmt = Number(paid) || 0;
     const itemData = {
       user_id: user.id, flat_no: flatNo, tenant, phone: phone || 'N/A', nid: nid || 'N/A',
       join_date: joinDate.trim() || getToday(), billing_month: billingMonth.trim() || getCurrentMonth(),
-      advance: Number(advance) || 0, rent: Number(rent) || 0, gas_bill: g, current_bill: c, moila_bill: m, other_bill: o,
+      advance: Number(advance) || 0, prev_due: Number(prevDue) || 0, rent: Number(rent) || 0, gas_bill: g, current_bill: c, moila_bill: m, other_bill: o,
       utility: g + c + m + o, paid: paidAmt, paid_date: paidAmt > 0 ? (paidDate.trim() || getToday()) : 'বাকি'
     };
     if (editId) {
@@ -119,26 +187,24 @@ export default function App() {
     setPayStatus('pending'); setShowPayModal(false); showMsg('ধন্যবাদ!', 'পেমেন্ট তথ্য জমা হয়েছে। যাচাই করে শীঘ্রই Pro চালু করা হবে।');
   };
 
-  const getItemTotal = (i) => {
-    const bills = (Number(i.gas_bill) || 0) + (Number(i.current_bill) || 0) + (Number(i.moila_bill) || 0) + (Number(i.other_bill) || 0);
-    return Number(i.rent || 0) + (bills > 0 ? bills : Number(i.utility || 0));
-  };
-
   const shareReceipt = async (item) => {
-    const total = getItemTotal(item), due = total - Number(item.paid || 0);
-    const msg = `🏠 ${APP_NAME} (${item.billing_month || getCurrentMonth()})\nফ্ল্যাট: ${item.flat_no} | ভাড়াটিয়া: ${item.tenant}\nNID: ${item.nid || 'N/A'} | ওঠার তারিখ: ${item.join_date || '-'}\nঅ্যাডভান্স: ৳${item.advance || 0}\nভাড়া: ৳${item.rent || 0} | গ্যাস: ৳${item.gas_bill || 0} | কারেন্ট: ৳${item.current_bill || 0}\nময়লা: ৳${item.moila_bill || 0} | অন্যান্য: ৳${item.other_bill || 0}\nমোট: ৳${total} | জমা: ৳${item.paid || 0} (${item.paid_date || '-'})\nবকেয়া: ৳${due > 0 ? due : 0}\n\nDeveloped by ${OWNER_NAME}`;
+    const total = calcTotal(item), due = total - Number(item.paid || 0);
+    const msg = `🏠 ${APP_NAME} (${item.billing_month || getCurrentMonth()})\nমালিক: ${ownerName}\nফ্ল্যাট: ${item.flat_no} | ভাড়াটিয়া: ${item.tenant}\nNID: ${item.nid || 'N/A'} | ওঠার তারিখ: ${item.join_date || '-'}\nঅ্যাডভান্স: ৳${item.advance || 0}\nআগের বকেয়া: ৳${item.prev_due || 0}\nমাসিক ভাড়া: ৳${item.rent || 0}\nগ্যাস: ৳${item.gas_bill || 0} | কারেন্ট: ৳${item.current_bill || 0} | ময়লা: ৳${item.moila_bill || 0} | অন্যান্য: ৳${item.other_bill || 0}\nমোট বিল: ৳${total} | জমা: ৳${item.paid || 0} (${item.paid_date || '-'})\nবর্তমান বকেয়া: ৳${due > 0 ? due : 0}\n\nDeveloped by ${OWNER_NAME}`;
     try { await Share.share({ message: msg }); } catch (e) {}
   };
+  const allMonths = Array.from(new Set([getCurrentMonth(), ...flats.map((f) => f.billing_month || getCurrentMonth()), 'all']));
+  const monthFlats = selectedMonth === 'all' ? flats : flats.filter((f) => (f.billing_month || getCurrentMonth()) === selectedMonth);
 
-  const totalRent = flats.reduce((sum, i) => sum + getItemTotal(i), 0);
-  const totalCollected = flats.reduce((sum, i) => sum + Number(i.paid || 0), 0);
+  const totalRent = monthFlats.reduce((sum, i) => sum + calcTotal(i), 0);
+  const totalCollected = monthFlats.reduce((sum, i) => sum + Number(i.paid || 0), 0);
   const totalDue = totalRent - totalCollected;
-  const totalAdvance = flats.reduce((sum, i) => sum + Number(i.advance || 0), 0);
-  const paidCount = flats.filter((i) => getItemTotal(i) - Number(i.paid || 0) <= 0).length;
-  const dueCount = flats.length - paidCount;
+  const totalAdvance = monthFlats.reduce((sum, i) => sum + Number(i.advance || 0), 0);
+  const paidCount = monthFlats.filter((i) => calcTotal(i) - Number(i.paid || 0) <= 0).length;
+  const dueCount = monthFlats.length - paidCount;
+  const uniqueFlatsCount = new Set(flats.map((f) => f.flat_no)).size;
 
-  const filteredFlats = flats.filter((item) => {
-    const due = getItemTotal(item) - Number(item.paid || 0);
+  const filteredFlats = monthFlats.filter((item) => {
+    const due = calcTotal(item) - Number(item.paid || 0);
     if (filter === 'paid' && due > 0) return false;
     if (filter === 'due' && due <= 0) return false;
     if (search.trim()) {
@@ -153,6 +219,7 @@ export default function App() {
       h(Text, { style: s.logo }, `🏠 ${APP_NAME}`), h(Text, { style: s.sub }, 'সব বাড়ির মালিকদের সহজ হিসাব খাতা'),
       h(View, { style: s.card },
         h(Text, { style: s.title }, isRegister ? 'নতুন অ্যাকাউন্ট খুলুন' : 'লগইন করুন'),
+        isRegister && h(TextInput, { style: s.input, placeholder: 'বাড়ির মালিকের নাম লিখুন', value: ownerName, onChangeText: setOwnerName }),
         h(TextInput, { style: s.input, placeholder: 'ইমেইল দিন', value: email, onChangeText: setEmail, autoCapitalize: 'none' }),
         h(TextInput, { style: s.input, placeholder: 'পাসওয়ার্ড দিন (কমপক্ষে ৬ অক্ষর)', value: password, onChangeText: setPassword, secureTextEntry: true }),
         h(TouchableOpacity, { style: s.btn, onPress: handleAuth, disabled: loading }, h(Text, { style: s.btnTxt }, loading ? 'অপেক্ষা করুন...' : isRegister ? 'সাইন আপ করুন' : 'প্রবেশ করুন')),
@@ -166,12 +233,36 @@ export default function App() {
     h(View, { style: s.header },
       h(View, null,
         h(Text, { style: s.hTitle }, `🏠 ${APP_NAME} ${isPro ? 'PRO' : ''}`),
-        h(Text, { style: s.hSub }, isPro ? (proExpiry ? `মেয়াদ: ${proExpiry}` : 'আনলিমিটেড প্ল্যান সক্রিয়') : `ফ্রি প্ল্যান (${flats.length}/3টি ফ্ল্যাট)`)
+        h(Text, { style: s.hSub }, isPro ? (proExpiry ? `মেয়াদ: ${proExpiry}` : 'আনলিমিটেড প্ল্যান সক্রিয়') : `ফ্রি প্ল্যান (${uniqueFlatsCount}/3টি ফ্ল্যাট)`)
       ),
-      h(TouchableOpacity, { onPress: () => setUser(null), style: s.outBtn }, h(Text, { style: s.outTxt }, 'লগআউট'))
+      h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 6 } },
+        h(TouchableOpacity, { onPress: openProfileSettings, style: [s.outBtn, { backgroundColor: '#E3F2FD' }] },
+          h(Text, { style: [s.outTxt, { color: '#0D47A1' }] }, `👤 ${ownerName} ⚙️`)
+        ),
+        h(TouchableOpacity, { onPress: () => { setUser(null); setOwnerName(''); setShowProfileBox(false); }, style: s.outBtn },
+          h(Text, { style: s.outTxt }, 'লগআউট')
+        )
+      )
     ),
     h(ScrollView, { contentContainerStyle: s.pad },
+      showProfileBox && h(View, { style: [s.card, { borderWidth: 1, borderColor: '#1565C0', marginBottom: 10 }] },
+        h(Text, { style: s.title }, '👤 প্রোফাইল ও পাসওয়ার্ড পরিবর্তন'),
+        h(Text, { style: { fontSize: 12, color: '#555', marginBottom: 6 } }, `ইমেইল: ${user.email}`),
+        h(TextInput, { style: s.input, placeholder: 'বাড়ির মালিকের নতুন নাম', value: editOwnerName, onChangeText: setEditOwnerName }),
+        h(TextInput, { style: s.input, placeholder: 'নতুন পাসওয়ার্ড দিন (পরিবর্তন না করলে খালি রাখুন)', value: newPassword, onChangeText: setNewPassword, secureTextEntry: true }),
+        h(View, { style: { flexDirection: 'row', gap: 8 } },
+          h(TouchableOpacity, { style: [s.btn, { flex: 1 }], onPress: updateProfileAndPassword }, h(Text, { style: s.btnTxt }, 'আপডেট করুন')),
+          h(TouchableOpacity, { style: [s.btn, { flex: 1, backgroundColor: '#757575' }], onPress: () => setShowProfileBox(false) }, h(Text, { style: s.btnTxt }, 'বন্ধ করুন'))
+        )
+      ),
       !isPro && h(TouchableOpacity, { style: s.proBanner, onPress: () => setShowPayModal(true) }, h(Text, { style: s.proBannerTxt }, payStatus === 'pending' ? 'আপনার 99 টাকা পেমেন্ট যাচাই চলছে...' : 'আনলিমিটেড ফ্ল্যাট যোগ করতে Pro নিন (মাত্র 99 টাকা/মাস)')),
+      h(ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, style: { marginBottom: 8 } },
+        allMonths.map((m) => h(TouchableOpacity, {
+          key: m,
+          style: [s.rBtn, { marginRight: 6, paddingHorizontal: 12, backgroundColor: selectedMonth === m ? '#0D47A1' : '#E3F2FD' }],
+          onPress: () => setSelectedMonth(m)
+        }, h(Text, { style: [s.rTxt, { color: selectedMonth === m ? '#FFF' : '#0D47A1' }] }, m === 'all' ? '📅 সকল মাস' : `📅 ${m}`)))
+      ),
       h(View, { style: s.row },
         h(View, { style: [s.stat, { backgroundColor: '#E3F2FD' }] }, h(Text, { style: s.sLbl }, 'মোট বিল'), h(Text, { style: s.sVal }, `৳${totalRent}`)),
         h(View, { style: [s.stat, { backgroundColor: '#E8F5E9' }] }, h(Text, { style: s.sLbl }, 'আদায়'), h(Text, { style: [s.sVal, { color: '#2E7D32' }] }, `৳${totalCollected}`)),
@@ -179,19 +270,20 @@ export default function App() {
       ),
       h(View, { style: [s.row, { marginTop: 8 }] },
         h(View, { style: [s.stat, { backgroundColor: '#F3E5F5' }] }, h(Text, { style: s.sLbl }, 'মোট অ্যাডভান্স'), h(Text, { style: [s.sVal, { color: '#6A1B9A' }] }, `৳${totalAdvance}`)),
-        h(View, { style: [s.stat, { backgroundColor: '#E0F2F1' }] }, h(Text, { style: s.sLbl }, 'পরিশোধিত ফ্ল্যাট'), h(Text, { style: [s.sVal, { color: '#00695C' }] }, `${paidCount}টি`)),
+        h(View, { style: [s.stat, { backgroundColor: '#E0F2F1' }] }, h(Text, { style: s.sLbl }, 'পরিশোধিত'), h(Text, { style: [s.sVal, { color: '#00695C' }] }, `${paidCount}টি`)),
         h(View, { style: [s.stat, { backgroundColor: '#FFF3E0' }] }, h(Text, { style: s.sLbl }, 'বকেয়া ফ্ল্যাট'), h(Text, { style: [s.sVal, { color: '#E65100' }] }, `${dueCount}টি`))
       ),
       h(TouchableOpacity, { style: s.addBtn, onPress: handleOpenAddForm }, h(Text, { style: s.btnTxt }, showForm ? 'ফর্ম বন্ধ করুন' : '+ নতুন ফ্ল্যাট / ভাড়াটিয়া যোগ করুন')),
       showForm && h(View, { style: s.card },
         h(Text, { style: s.title }, editId ? 'ফ্ল্যাটের তথ্য এডিট করুন' : 'নতুন ফ্ল্যাটের তথ্য দিন'),
-        h(TextInput, { style: s.input, placeholder: 'কোন মাসের ভাড়া (যেমন: December 2026)', value: billingMonth, onChangeText: setBillingMonth }),
+        h(TextInput, { style: s.input, placeholder: 'কোন মাসের ভাড়া (যেমন: January 2027)', value: billingMonth, onChangeText: setBillingMonth }),
         h(TextInput, { style: s.input, placeholder: 'ফ্ল্যাট নং (যেমন: 3-A)', value: flatNo, onChangeText: setFlatNo }),
         h(TextInput, { style: s.input, placeholder: 'ভাড়াটিয়ার নাম', value: tenant, onChangeText: setTenant }),
         h(TextInput, { style: s.input, placeholder: 'মোবাইল নম্বর', keyboardType: 'phone-pad', value: phone, onChangeText: setPhone }),
         h(TextInput, { style: s.input, placeholder: 'NID নম্বর (জাতীয় পরিচয়পত্র)', keyboardType: 'numeric', value: nid, onChangeText: setNid }),
         h(TextInput, { style: s.input, placeholder: 'বাসায় ওঠার তারিখ (DD/MM/YYYY)', value: joinDate, onChangeText: setJoinDate }),
         h(TextInput, { style: s.input, placeholder: 'অ্যাডভান্স জমা (টাকা)', keyboardType: 'numeric', value: advance, onChangeText: setAdvance }),
+        h(TextInput, { style: s.input, placeholder: 'আগের মাসের বকেয়া (যদি থাকে)', keyboardType: 'numeric', value: prevDue, onChangeText: setPrevDue }),
         h(TextInput, { style: s.input, placeholder: 'মাসিক ভাড়া (টাকা)', keyboardType: 'numeric', value: rent, onChangeText: setRent }),
         h(TextInput, { style: s.input, placeholder: 'গ্যাস বিল (টাকা)', keyboardType: 'numeric', value: gasBill, onChangeText: setGasBill }),
         h(TextInput, { style: s.input, placeholder: 'কারেন্ট বিল (টাকা)', keyboardType: 'numeric', value: currentBill, onChangeText: setCurrentBill }),
@@ -203,28 +295,5 @@ export default function App() {
       ),
       h(TextInput, { style: [s.input, { marginTop: 10, backgroundColor: '#FFF' }], placeholder: '🔍 ফ্ল্যাট নং বা ভাড়াটিয়ার নাম দিয়ে খুঁজুন...', value: search, onChangeText: setSearch }),
       h(View, { style: { flexDirection: 'row', gap: 6, marginBottom: 10 } },
-        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'all' ? '#1565C0' : '#E0E0E0' }], onPress: () => setFilter('all') }, h(Text, { style: [s.rTxt, { color: filter === 'all' ? '#FFF' : '#333' }] }, `সব (${flats.length})`)),
+        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'all' ? '#1565C0' : '#E0E0E0' }], onPress: () => setFilter('all') }, h(Text, { style: [s.rTxt, { color: filter === 'all' ? '#FFF' : '#333' }] }, `সব (${monthFlats.length})`)),
         h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'paid' ? '#2E7D32' : '#E8F5E9' }], onPress: () => setFilter('paid') }, h(Text, { style: [s.rTxt, { color: filter === 'paid' ? '#FFF' : '#2E7D32' }] }, `পরিশোধিত (${paidCount})`)),
-        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'due' ? '#C62828' : '#FFEBEE' }], onPress: () => setFilter('due') }, h(Text, { style: [s.rTxt, { color: filter === 'due' ? '#FFF' : '#C62828' }] }, `বকেয়া (${dueCount})`))
-      ),
-      filteredFlats.map((item) => {
-        const total = getItemTotal(item), due = total - Number(item.paid || 0);
-        return h(View, { key: item.id, style: s.fCard },
-          h(View, { style: s.fTop }, h(Text, { style: s.fTitle }, `${item.flat_no} - ${item.tenant}`), h(Text, { style: [s.badge, { backgroundColor: due <= 0 ? '#C8E6C9' : '#FFCDD2', color: due <= 0 ? '#1B5E20' : '#B71C1C' }] }, due <= 0 ? 'পরিশোধিত' : `বকেয়া: ৳${due}`)),
-          h(Text, { style: [s.fDet, { fontWeight: 'bold', color: '#1565C0' }] }, `মাস: ${item.billing_month || getCurrentMonth()} | ওঠার তারিখ: ${item.join_date || '-'}`),
-          h(Text, { style: s.fDet }, `মোবাইল: ${item.phone} | NID: ${item.nid || 'N/A'} | অ্যাডভান্স: ৳${item.advance || 0}`),
-          h(Text, { style: s.fDet }, `ভাড়া: ৳${item.rent || 0} | গ্যাস: ৳${item.gas_bill || 0} | কারেন্ট: ৳${item.current_bill || 0}`),
-          h(Text, { style: s.fDet }, `ময়লা: ৳${item.moila_bill || 0} | অন্যান্য: ৳${item.other_bill || 0} | মোট: ৳${total}`),
-          h(Text, { style: s.fDet }, `জমা: ৳${item.paid || 0} ${Number(item.paid) > 0 && item.paid_date ? `(তারিখ: ${item.paid_date})` : ''}`),
-          h(View, { style: { flexDirection: 'row', gap: 8, marginTop: 8 } },
-            h(TouchableOpacity, { style: [s.rBtn, { flex: 1 }], onPress: () => shareReceipt(item) }, h(Text, { style: s.rTxt }, 'রসিদ')),
-            h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: '#FFF3E0' }], onPress: () => startEdit(item) }, h(Text, { style: [s.rTxt, { color: '#E65100' }] }, 'এডিট')),
-            h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: '#FFEBEE' }], onPress: () => deleteFlat(item.id) }, h(Text, { style: [s.rTxt, { color: '#C62828' }] }, 'ডিলিট'))
-          )
-        );
-      }),
-      h(View, { style: s.creditBox }, h(Text, { style: s.creditSub }, 'Developed by'), h(Text, { style: s.creditName }, OWNER_NAME))
-    ),
-    h(PayModal, { visible: showPayModal, onClose: () => setShowPayModal(false), payNumber: PAYMENT_NUMBER, payMethod: payMethod, setPayMethod: setPayMethod, trxId: trxId, setTrxId: setTrxId, onSubmit: submitPayment })
-  );
-}
