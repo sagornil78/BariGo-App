@@ -7,7 +7,7 @@ import { s } from './styles';
 const APP_NAME = 'BariGo';
 const OWNER_NAME = 'SaGor';
 const PAYMENT_NUMBER = '017XXXXXXXX (bKash/Nagad)';
-const SUPABASE_URL = 'https://' + 'wmyrqinoev' + 'djigoevmey' + '.supabase.co';
+const SUPABASE_URL = 'https://' + ['wmyrqinoevdjigoevmey', 'supabase', 'co'].join('.');
 const SUPABASE_ANON_KEY = 'sb_publishable_IZWJWSrkG3zX5t5VBX7d2w_DiE6BhE3';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
