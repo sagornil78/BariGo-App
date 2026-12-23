@@ -220,7 +220,10 @@ export default function App() {
             <Text style={s.link}>{isRegister ? 'আগে থেকেই অ্যাকাউন্ট আছে? লগইন করুন' : 'নতুন ব্যবহারকারী? ফ্রি অ্যাকাউন্ট খুলুন'}</Text>
           </TouchableOpacity>
         </View>
-        <View style={s.creditBox}><Text style={s.creditSub}>Developed by</Text><Text style={s.creditName}>{OWNER_NAME}</Text></View>
+        <View style={s.creditBox}>
+          <Text style={s.creditSub}>Developed by</Text>
+          <Text style={s.creditName}>{OWNER_NAME}</Text>
+        </View>
       </SafeAreaView>
     );
   }
@@ -233,4 +236,3 @@ export default function App() {
           <Text style={s.hSub}>{isPro ? 'আনলিমিটেড প্ল্যান সক্রিয়' : `ফ্রি প্ল্যান (${flats.length}/3টি ফ্ল্যাট)`}</Text>
         </View>
         <TouchableOpacity onPress={() => setUser(null)} style={s.outBtn}>
-          <Text style={s.outTxt}>লগআউট</Text>
