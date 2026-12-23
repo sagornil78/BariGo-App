@@ -7,8 +7,8 @@ import { s } from './styles';
 const APP_NAME = 'BariGo';
 const OWNER_NAME = 'SaGor';
 const PAYMENT_NUMBER = '017XXXXXXXX (bKash/Nagad)';
-const SUPABASE_URL = 'https://' + ['wmyrqinoevdjigoevmey', 'supabase', 'co'].join('.');
-const SUPABASE_ANON_KEY = 'sb_publishable_IZWJWSrkG3zX5t5VBX7d2w_DiE6BhE3';
+const SUPABASE_URL = 'https://' + ['wmyrqlnoevdjigoevmey', 'supabase', 'co'].join('.');
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndteXJxbG5vZXZkamlnb2V2bWV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5OTk5NzAsImV4cCI6MjExMzU3NTk3MH0.lfAJVEfXII2RcPG_js0__8HxbvJoViuKixY0Mk1M6Kc';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -53,10 +53,22 @@ export default function App() {
   const handleAuth = async () => {
     if (!email.trim() || !password.trim()) return showMsg('তথ্য দিন', 'ইমেইল এবং পাসওয়ার্ড দিন');
     setLoading(true);
-    const { data, error } = isRegister ? await supabase.auth.signUp({ email, password }) : await supabase.auth.signInWithPassword({ email, password });
-    setLoading(false);
-    if (error) return showMsg('সমস্যা', error.message);
-    if (data?.user) setUser(data.user);
+    try {
+      const { data, error } = isRegister
+        ? await supabase.auth.signUp({ email: email.trim(), password: password.trim() })
+        : await supabase.auth.signInWithPassword({ email: email.trim(), password: password.trim() });
+      setLoading(false);
+      if (error) return showMsg('সমস্যা', error.message);
+      if (data?.user) {
+        setUser(data.user);
+      } else {
+        showMsg('সফল', 'অ্যাকাউন্ট তৈরি হয়েছে! এবার লগইন করুন।');
+        setIsRegister(false);
+      }
+    } catch (err) {
+      setLoading(false);
+      showMsg('নেটওয়ার্ক সমস্যা', err.message);
+    }
   };
 
   const handleOpenAddForm = () => {
@@ -178,7 +190,3 @@ export default function App() {
         </View>
       </ScrollView>
 
-      <PayModal visible={showPayModal} onClose={() => setShowPayModal(false)} payNumber={PAYMENT_NUMBER} payMethod={payMethod} setPayMethod={setPayMethod} trxId={trxId} setTrxId={setTrxId} onSubmit={submitPayment} />
-    </SafeAreaView>
-  );
-}
