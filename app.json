@@ -1,21 +1,17 @@
 {
   "expo": {
     "name": "BariGo",
-    "slug": "barigo-app",
+    "slug": "barigo",
+    "owner": "team-sagor",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
     "android": {
-      "package": "com.sagor.barigo",
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+      "package": "com.sagor.barigo"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "5466718d-9c6b-4bc7-8040-8af08cd68cb3"
       }
     }
   }
