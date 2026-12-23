@@ -75,36 +75,20 @@ export default function App() {
   };
 
   const resetForm = () => {
-    setEditId(null);
-    setFlatNo('');
-    setTenant('');
-    setPhone('');
-    setAdvance('');
-    setRent('');
-    setGasBill('');
-    setCurrentBill('');
-    setMoilaBill('');
-    setOtherBill('');
-    setPaid('');
-    setPaidDate(getTodayDate());
+    setEditId(null); setFlatNo(''); setTenant(''); setPhone('');
+    setAdvance(''); setRent(''); setGasBill(''); setCurrentBill('');
+    setMoilaBill(''); setOtherBill(''); setPaid(''); setPaidDate(getTodayDate());
     setShowForm(false);
   };
 
   const handleOpenAddForm = () => {
-    if (showForm) {
-      resetForm();
-      return;
-    }
+    if (showForm) { resetForm(); return; }
     if (!isPro && flats.length >= 3) return setShowPayModal(true);
-    setEditId(null);
-    setPaidDate(getTodayDate());
-    setShowForm(true);
+    setEditId(null); setPaidDate(getTodayDate()); setShowForm(true);
   };
 
   const startEdit = (item) => {
-    setEditId(item.id);
-    setFlatNo(item.flat_no);
-    setTenant(item.tenant);
+    setEditId(item.id); setFlatNo(item.flat_no); setTenant(item.tenant);
     setPhone(item.phone === 'N/A' ? '' : item.phone);
     setAdvance(item.advance ? String(item.advance) : '');
     setRent(item.rent ? String(item.rent) : '');
@@ -116,29 +100,19 @@ export default function App() {
     setPaidDate(item.paid_date || getTodayDate());
     setShowForm(true);
   };
-
   const saveFlat = async () => {
     if (!flatNo || !tenant || !rent) return showMsg('তথ্য অসম্পূর্ণ', 'ফ্ল্যাট নং, ভাড়াটিয়ার নাম এবং মাসিক ভাড়া দিন');
-    
     const gBill = Number(gasBill) || 0;
     const cBill = Number(currentBill) || 0;
     const mBill = Number(moilaBill) || 0;
     const oBill = Number(otherBill) || 0;
-    const totalUtility = gBill + cBill + mBill + oBill;
     const paidAmount = Number(paid) || 0;
 
     const itemData = {
-      user_id: user.id,
-      flat_no: flatNo,
-      tenant,
-      phone: phone || 'N/A',
-      advance: Number(advance) || 0,
-      rent: Number(rent) || 0,
-      gas_bill: gBill,
-      current_bill: cBill,
-      moila_bill: mBill,
-      other_bill: oBill,
-      utility: totalUtility,
+      user_id: user.id, flat_no: flatNo, tenant, phone: phone || 'N/A',
+      advance: Number(advance) || 0, rent: Number(rent) || 0,
+      gas_bill: gBill, current_bill: cBill, moila_bill: mBill, other_bill: oBill,
+      utility: gBill + cBill + mBill + oBill,
       paid: paidAmount,
       paid_date: paidAmount > 0 ? (paidDate.trim() || getTodayDate()) : 'বাকি'
     };
@@ -157,11 +131,8 @@ export default function App() {
   };
 
   const deleteFlat = async (id) => {
-    const confirmDelete = Platform.OS === 'web'
-      ? window.confirm('আপনি কি নিশ্চিত যে এই ফ্ল্যাটটি ডিলিট করতে চান?')
-      : true;
-    if (!confirmDelete) return;
-
+    const ok = Platform.OS === 'web' ? window.confirm('আপনি কি নিশ্চিত যে ডিলিট করতে চান?') : true;
+    if (!ok) return;
     const { error } = await supabase.from('flats').delete().eq('id', id);
     if (error) return showMsg('ডিলিট হয়নি', error.message);
     setFlats(flats.filter((item) => item.id !== id));
@@ -183,20 +154,7 @@ export default function App() {
   const shareReceipt = async (item) => {
     const total = getItemTotal(item);
     const due = total - Number(item.paid || 0);
-    const msg = `🏠 ${APP_NAME} - ভাড়ার রসিদ\n` +
-      `ফ্ল্যাট: ${item.flat_no} | ভাড়াটিয়া: ${item.tenant}\n` +
-      `অ্যাডভান্স জমা: ৳${item.advance || 0}\n` +
-      `--------------------------\n` +
-      `মাসিক ভাড়া: ৳${item.rent || 0}\n` +
-      `গ্যাস বিল: ৳${item.gas_bill || 0}\n` +
-      `কারেন্ট বিল: ৳${item.current_bill || 0}\n` +
-      `ময়লা বিল: ৳${item.moila_bill || 0}\n` +
-      `অন্যান্য বিল: ৳${item.other_bill || 0}\n` +
-      `--------------------------\n` +
-      `মোট বিল: ৳${total}\n` +
-      `জমা: ৳${item.paid || 0} (${item.paid_date || '-'})\n` +
-      `বকেয়া: ৳${due > 0 ? due : 0}\n\n` +
-      `Developed by ${OWNER_NAME}`;
+    const msg = `🏠 ${APP_NAME}\nফ্ল্যাট: ${item.flat_no} | ভাড়াটিয়া: ${item.tenant}\nঅ্যাডভান্স: ৳${item.advance || 0}\nভাড়া: ৳${item.rent || 0} | গ্যাস: ৳${item.gas_bill || 0} | কারেন্ট: ৳${item.current_bill || 0}\nময়লা: ৳${item.moila_bill || 0} | অন্যান্য: ৳${item.other_bill || 0}\nমোট: ৳${total} | জমা: ৳${item.paid || 0} (${item.paid_date || '-'})\nবকেয়া: ৳${due > 0 ? due : 0}\n\nDeveloped by ${OWNER_NAME}`;
     try { await Share.share({ message: msg }); } catch (e) {}
   };
 
@@ -205,34 +163,76 @@ export default function App() {
   const totalDue = totalRent - totalCollected;
 
   if (!user) {
-    return (
-      <SafeAreaView style={s.authBox}>
-        <Text style={s.logo}>🏠 {APP_NAME}</Text>
-        <Text style={s.sub}>সব বাড়ির মালিকদের সহজ হিসাব খাতা</Text>
-        <View style={s.card}>
-          <Text style={s.title}>{isRegister ? 'নতুন অ্যাকাউন্ট খুলুন' : 'লগইন করুন'}</Text>
-          <TextInput style={s.input} placeholder="ইমেইল দিন" value={email} onChangeText={setEmail} autoCapitalize="none" />
-          <TextInput style={s.input} placeholder="পাসওয়ার্ড দিন (কমপক্ষে ৬ অক্ষর)" value={password} onChangeText={setPassword} secureTextEntry />
-          <TouchableOpacity style={s.btn} onPress={handleAuth} disabled={loading}>
-            <Text style={s.btnTxt}>{loading ? 'অপেক্ষা করুন...' : isRegister ? 'সাইন আপ করুন' : 'প্রবেশ করুন'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setIsRegister(!isRegister)}>
-            <Text style={s.link}>{isRegister ? 'আগে থেকেই অ্যাকাউন্ট আছে? লগইন করুন' : 'নতুন ব্যবহারকারী? ফ্রি অ্যাকাউন্ট খুলুন'}</Text>
-          </TouchableOpacity>
-        </View>
-        <View style={s.creditBox}>
-          <Text style={s.creditSub}>Developed by</Text>
-          <Text style={s.creditName}>{OWNER_NAME}</Text>
-        </View>
-      </SafeAreaView>
+    return React.createElement(SafeAreaView, { style: s.authBox },
+      React.createElement(Text, { style: s.logo }, `🏠 ${APP_NAME}`),
+      React.createElement(Text, { style: s.sub }, 'সব বাড়ির মালিকদের সহজ হিসাব খাতা'),
+      React.createElement(View, { style: s.card },
+        React.createElement(Text, { style: s.title }, isRegister ? 'নতুন অ্যাকাউন্ট খুলুন' : 'লগইন করুন'),
+        React.createElement(TextInput, { style: s.input, placeholder: 'ইমেইল দিন', value: email, onChangeText: setEmail, autoCapitalize: 'none' }),
+        React.createElement(TextInput, { style: s.input, placeholder: 'পাসওয়ার্ড দিন (কমপক্ষে ৬ অক্ষর)', value: password, onChangeText: setPassword, secureTextEntry: true }),
+        React.createElement(TouchableOpacity, { style: s.btn, onPress: handleAuth, disabled: loading },
+          React.createElement(Text, { style: s.btnTxt }, loading ? 'অপেক্ষা করুন...' : isRegister ? 'সাইন আপ করুন' : 'প্রবেশ করুন')
+        ),
+        React.createElement(TouchableOpacity, { onPress: () => setIsRegister(!isRegister) },
+          React.createElement(Text, { style: s.link }, isRegister ? 'আগে থেকেই অ্যাকাউন্ট আছে? লগইন করুন' : 'নতুন ব্যবহারকারী? ফ্রি অ্যাকাউন্ট খুলুন')
+        )
+      ),
+      React.createElement(View, { style: s.creditBox },
+        React.createElement(Text, { style: s.creditSub }, 'Developed by'),
+        React.createElement(Text, { style: s.creditName }, OWNER_NAME)
+      )
     );
   }
 
-  return (
-    <SafeAreaView style={s.container}>
-      <View style={s.header}>
-        <View>
-          <Text style={s.hTitle}>🏠 {APP_NAME} {isPro ? 'PRO' : ''}</Text>
-          <Text style={s.hSub}>{isPro ? 'আনলিমিটেড প্ল্যান সক্রিয়' : `ফ্রি প্ল্যান (${flats.length}/3টি ফ্ল্যাট)`}</Text>
-        </View>
-        <TouchableOpacity onPress={() => setUser(null)} style={s.outBtn}>
+  return React.createElement(SafeAreaView, { style: s.container },
+    React.createElement(View, { style: s.header },
+      React.createElement(View, null,
+        React.createElement(Text, { style: s.hTitle }, `🏠 ${APP_NAME} ${isPro ? 'PRO' : ''}`),
+        React.createElement(Text, { style: s.hSub }, isPro ? 'আনলিমিটেড প্ল্যান সক্রিয়' : `ফ্রি প্ল্যান (${flats.length}/3টি ফ্ল্যাট)`)
+      ),
+      React.createElement(TouchableOpacity, { onPress: () => setUser(null), style: s.outBtn },
+        React.createElement(Text, { style: s.outTxt }, 'লগআউট')
+      )
+    ),
+    React.createElement(ScrollView, { contentContainerStyle: s.pad },
+      !isPro && React.createElement(TouchableOpacity, { style: s.proBanner, onPress: () => setShowPayModal(true) },
+        React.createElement(Text, { style: s.proBannerTxt }, payStatus === 'pending' ? 'আপনার 99 টাকা পেমেন্ট যাচাই চলছে...' : 'আনলিমিটেড ফ্ল্যাট যোগ করতে Pro নিন (মাত্র 99 টাকা/মাস)')
+      ),
+      React.createElement(View, { style: s.row },
+        React.createElement(View, { style: [s.stat, { backgroundColor: '#E3F2FD' }] }, React.createElement(Text, { style: s.sLbl }, 'মোট বিল'), React.createElement(Text, { style: s.sVal }, `৳${totalRent}`)),
+        React.createElement(View, { style: [s.stat, { backgroundColor: '#E8F5E9' }] }, React.createElement(Text, { style: s.sLbl }, 'আদায়'), React.createElement(Text, { style: [s.sVal, { color: '#2E7D32' }] }, `৳${totalCollected}`)),
+        React.createElement(View, { style: [s.stat, { backgroundColor: '#FFEBEE' }] }, React.createElement(Text, { style: s.sLbl }, 'বকেয়া'), React.createElement(Text, { style: [s.sVal, { color: '#C62828' }] }, `৳${totalDue > 0 ? totalDue : 0}`))
+      ),
+      React.createElement(TouchableOpacity, { style: s.addBtn, onPress: handleOpenAddForm },
+        React.createElement(Text, { style: s.btnTxt }, showForm ? 'ফর্ম বন্ধ করুন' : '+ নতুন ফ্ল্যাট / ভাড়াটিয়া যোগ করুন')
+      ),
+      showForm && React.createElement(View, { style: s.card },
+        React.createElement(Text, { style: s.title }, editId ? 'ফ্ল্যাটের তথ্য এডিট করুন' : 'নতুন ফ্ল্যাটের তথ্য দিন'),
+        React.createElement(TextInput, { style: s.input, placeholder: 'ফ্ল্যাট নং (যেমন: 3-A)', value: flatNo, onChangeText: setFlatNo }),
+        React.createElement(TextInput, { style: s.input, placeholder: 'ভাড়াটিয়ার নাম', value: tenant, onChangeText: setTenant }),
+        React.createElement(TextInput, { style: s.input, placeholder: 'মোবাইল নম্বর', keyboardType: 'phone-pad', value: phone, onChangeText: setPhone }),
+        React.createElement(TextInput, { style: s.input, placeholder: 'অ্যাডভান্স জমা (টাকা)', keyboardType: 'numeric', value: advance, onChangeText: setAdvance }),
+        React.createElement(TextInput, { style: s.input, placeholder: 'মাসিক ভাড়া (টাকা)', keyboardType: 'numeric', value: rent, onChangeText: setRent }),
+        React.createElement(TextInput, { style: s.input, placeholder: 'গ্যাস বিল (টাকা)', keyboardType: 'numeric', value: gasBill, onChangeText: setGasBill }),
+        React.createElement(TextInput, { style: s.input, placeholder: 'কারেন্ট বিল (টাকা)', keyboardType: 'numeric', value: currentBill, onChangeText: setCurrentBill }),
+        React.createElement(TextInput, { style: s.input, placeholder: 'ময়লা বিল (টাকা)', keyboardType: 'numeric', value: moilaBill, onChangeText: setMoilaBill }),
+        React.createElement(TextInput, { style: s.input, placeholder: 'অন্যান্য বিল (টাকা)', keyboardType: 'numeric', value: otherBill, onChangeText: setOtherBill }),
+        React.createElement(TextInput, { style: s.input, placeholder: 'কত টাকা জমা দিয়েছে?', keyboardType: 'numeric', value: paid, onChangeText: setPaid }),
+        React.createElement(TextInput, { style: s.input, placeholder: 'জমা দেওয়ার তারিখ (DD/MM/YYYY)', value: paidDate, onChangeText: setPaidDate }),
+        React.createElement(TouchableOpacity, { style: s.btn, onPress: saveFlat },
+          React.createElement(Text, { style: s.btnTxt }, editId ? 'আপডেট করুন' : 'সেভ করুন')
+        )
+      ),
+      React.createElement(Text, { style: s.secTitle }, `ফ্ল্যাট তালিকা (${flats.length}টি)`),
+      flats.map((item) => {
+        const total = getItemTotal(item);
+        const due = total - Number(item.paid || 0);
+        return React.createElement(View, { key: item.id, style: s.fCard },
+          React.createElement(View, { style: s.fTop },
+            React.createElement(Text, { style: s.fTitle }, `${item.flat_no} - ${item.tenant}`),
+            React.createElement(Text, { style: [s.badge, { backgroundColor: due <= 0 ? '#C8E6C9' : '#FFCDD2', color: due <= 0 ? '#1B5E20' : '#B71C1C' }] }, due <= 0 ? 'পরিশোধিত' : `বকেয়া: ৳${due}`)
+          ),
+          React.createElement(Text, { style: s.fDet }, `মোবাইল: ${item.phone} | অ্যাডভান্স: ৳${item.advance || 0}`),
+          React.createElement(Text, { style: s.fDet }, `ভাড়া: ৳${item.rent || 0} | গ্যাস: ৳${item.gas_bill || 0} | কারেন্ট: ৳${item.current_bill || 0}`),
+          React.createElement(Text, { style: s.fDet }, `ময়লা: ৳${item.moila_bill || 0} | অন্যান্য: ৳${item.other_bill || 0} | মোট: ৳${total}`),
+          React.createElement(Text, { style: s.fDet }, `জমা: ৳${item.paid || 0} ${Number(item.paid) > 0 && item.paid_date ? `(তারিখ: ${item.paid_date})` : ''}`),
