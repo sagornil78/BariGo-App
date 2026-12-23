@@ -228,6 +228,9 @@ export default function App() {
   return (
     <SafeAreaView style={s.container}>
       <View style={s.header}>
-        <View><Text style={s.hTitle}>🏠 {APP_NAME} {isPro ? 'PRO' : ''}</Text><Text style={s.hSub}>{isPro ? 'আনলিমিটেড প্ল্যান সক্রিয়' : `ফ্রি প্ল্যান (${flats.length}/3টি ফ্ল্যাট)`}</Text></View>
-        <TouchableOpacity onPress={() => setUser(null)} style={s.outBtn}><Text style={s.outTxt}>লগআউট</Text></TouchableOpacity>
-      </View>
+        <View>
+          <Text style={s.hTitle}>🏠 {APP_NAME} {isPro ? 'PRO' : ''}</Text>
+          <Text style={s.hSub}>{isPro ? 'আনলিমিটেড প্ল্যান সক্রিয়' : `ফ্রি প্ল্যান (${flats.length}/3টি ফ্ল্যাট)`}</Text>
+        </View>
+        <TouchableOpacity onPress={() => setUser(null)} style={s.outBtn}>
+          <Text style={s.outTxt}>লগআউট</Text>
