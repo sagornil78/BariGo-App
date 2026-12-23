@@ -203,3 +203,28 @@ export default function App() {
       ),
       h(TextInput, { style: [s.input, { marginTop: 10, backgroundColor: '#FFF' }], placeholder: '🔍 ফ্ল্যাট নং বা ভাড়াটিয়ার নাম দিয়ে খুঁজুন...', value: search, onChangeText: setSearch }),
       h(View, { style: { flexDirection: 'row', gap: 6, marginBottom: 10 } },
+        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'all' ? '#1565C0' : '#E0E0E0' }], onPress: () => setFilter('all') }, h(Text, { style: [s.rTxt, { color: filter === 'all' ? '#FFF' : '#333' }] }, `সব (${flats.length})`)),
+        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'paid' ? '#2E7D32' : '#E8F5E9' }], onPress: () => setFilter('paid') }, h(Text, { style: [s.rTxt, { color: filter === 'paid' ? '#FFF' : '#2E7D32' }] }, `পরিশোধিত (${paidCount})`)),
+        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'due' ? '#C62828' : '#FFEBEE' }], onPress: () => setFilter('due') }, h(Text, { style: [s.rTxt, { color: filter === 'due' ? '#FFF' : '#C62828' }] }, `বকেয়া (${dueCount})`))
+      ),
+      filteredFlats.map((item) => {
+        const total = getItemTotal(item), due = total - Number(item.paid || 0);
+        return h(View, { key: item.id, style: s.fCard },
+          h(View, { style: s.fTop }, h(Text, { style: s.fTitle }, `${item.flat_no} - ${item.tenant}`), h(Text, { style: [s.badge, { backgroundColor: due <= 0 ? '#C8E6C9' : '#FFCDD2', color: due <= 0 ? '#1B5E20' : '#B71C1C' }] }, due <= 0 ? 'পরিশোধিত' : `বকেয়া: ৳${due}`)),
+          h(Text, { style: [s.fDet, { fontWeight: 'bold', color: '#1565C0' }] }, `মাস: ${item.billing_month || getCurrentMonth()} | ওঠার তারিখ: ${item.join_date || '-'}`),
+          h(Text, { style: s.fDet }, `মোবাইল: ${item.phone} | NID: ${item.nid || 'N/A'} | অ্যাডভান্স: ৳${item.advance || 0}`),
+          h(Text, { style: s.fDet }, `ভাড়া: ৳${item.rent || 0} | গ্যাস: ৳${item.gas_bill || 0} | কারেন্ট: ৳${item.current_bill || 0}`),
+          h(Text, { style: s.fDet }, `ময়লা: ৳${item.moila_bill || 0} | অন্যান্য: ৳${item.other_bill || 0} | মোট: ৳${total}`),
+          h(Text, { style: s.fDet }, `জমা: ৳${item.paid || 0} ${Number(item.paid) > 0 && item.paid_date ? `(তারিখ: ${item.paid_date})` : ''}`),
+          h(View, { style: { flexDirection: 'row', gap: 8, marginTop: 8 } },
+            h(TouchableOpacity, { style: [s.rBtn, { flex: 1 }], onPress: () => shareReceipt(item) }, h(Text, { style: s.rTxt }, 'রসিদ')),
+            h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: '#FFF3E0' }], onPress: () => startEdit(item) }, h(Text, { style: [s.rTxt, { color: '#E65100' }] }, 'এডিট')),
+            h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: '#FFEBEE' }], onPress: () => deleteFlat(item.id) }, h(Text, { style: [s.rTxt, { color: '#C62828' }] }, 'ডিলিট'))
+          )
+        );
+      }),
+      h(View, { style: s.creditBox }, h(Text, { style: s.creditSub }, 'Developed by'), h(Text, { style: s.creditName }, OWNER_NAME))
+    ),
+    h(PayModal, { visible: showPayModal, onClose: () => setShowPayModal(false), payNumber: PAYMENT_NUMBER, payMethod: payMethod, setPayMethod: setPayMethod, trxId: trxId, setTrxId: setTrxId, onSubmit: submitPayment })
+  );
+}
