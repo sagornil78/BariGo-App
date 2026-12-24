@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, View, Text, TextInput, TouchableOpacity, Alert, ScrollView, Share, Platform } from 'react-native';
+import { SafeAreaView, View, Text, TextInput, TouchableOpacity, Alert, ScrollView, Platform } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
 import PayModal from './PayModal';
 import { s } from './styles';
@@ -45,7 +45,7 @@ export default function App() {
     const fallbackName = user.email ? user.email.split('@')[0] : 'বাড়ির মালিক';
     const { data: p } = await supabase.from('profiles').select('*').eq('id', user.id).single();
     if (p) {
-      activePro = p.is_pro;
+      activePro = p.is_pro === true;
       if (activePro && p.pro_expiry) {
         const exp = new Date(p.pro_expiry);
         if (!isNaN(exp) && new Date() > exp) {
@@ -73,7 +73,6 @@ export default function App() {
       if (!hasCurrentMonth) {
         const latestByFlat = {};
         f.forEach((item) => { if (!latestByFlat[item.flat_no]) latestByFlat[item.flat_no] = item; });
-
         const flatEntries = activePro ? Object.values(latestByFlat) : Object.values(latestByFlat).slice(-3);
 
         const autoEntries = flatEntries.map((item) => {
@@ -141,7 +140,7 @@ export default function App() {
   const handleOpenAddForm = () => {
     if (showForm) return resetForm();
     const uniqueFlatsCount = new Set(flats.map((f) => f.flat_no)).size;
-    if (!isPro && uniqueFlatsCount >= 3) return setShowPayModal(true);
+    if (!isPro && (uniqueFlatsCount >= 3 || flats.length >= 3)) return setShowPayModal(true);
     setEditId(null); setJoinDate(getToday()); setBillingMonth(selectedMonth === 'all' ? getCurrentMonth() : selectedMonth); setPaidDate(getToday()); setShowForm(true);
   };
 
@@ -159,3 +158,4 @@ export default function App() {
     const g = Number(gasBill) || 0, c = Number(currentBill) || 0, m = Number(moilaBill) || 0, o = Number(otherBill) || 0, paidAmt = Number(paid) || 0;
     const itemData = {
       user_id: user.id, flat_no: flatNo, tenant, phone: phone || 'N/A', nid: nid || 'N/A',
+
