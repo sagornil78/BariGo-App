@@ -7,7 +7,7 @@ export default function PayModal({ visible, onClose, payNumber, payMethod, setPa
       <View style={m.bg}>
         <View style={m.card}>
           <Text style={m.title}>Pro Membership (99 Taka / Month)</Text>
-          <Text style={m.desc}>ফ্রি প্ল্যানে সর্বোচ্চ 3টি ফ্ল্যাট যোগ করা যায়। আনলিমিটেড ফ্ল্যাট যোগ করতে নিচের নম্বরে 99 টাকা Send Money করুন:</Text>
+          <Text style={m.desc}>ফ্রি প্ল্যানে সর্বোচ্চ 3টি ফ্ল্যাটের হিসাব রাখা ও দেখা যায়। আনলিমিটেড ফ্ল্যাট যোগ ও লক থাকা তথ্য আনলক করতে নিচের নম্বরে 99 টাকা Send Money করুন:</Text>
           <Text style={m.num}>{payNumber}</Text>
           <View style={m.row}>
             <TouchableOpacity onPress={() => setPayMethod('bKash')} style={[m.mBtn, payMethod === 'bKash' && m.mActive]}>
@@ -21,6 +21,10 @@ export default function PayModal({ visible, onClose, payNumber, payMethod, setPa
           <TouchableOpacity style={m.btn} onPress={onSubmit}>
             <Text style={m.btnTxt}>পেমেন্ট কনফার্ম করুন</Text>
           </TouchableOpacity>
+          <View style={m.supportBox}>
+            <Text style={m.supportTxt}>📞 যেকোনো প্রয়োজনে কল করুন বা Support:</Text>
+            <Text style={m.supportNum}>01611444900</Text>
+          </View>
           <TouchableOpacity onPress={onClose} style={{ marginTop: 12 }}>
             <Text style={{ textAlign: 'center', color: '#777' }}>বন্ধ করুন</Text>
           </TouchableOpacity>
@@ -42,4 +46,7 @@ const m = StyleSheet.create({
   input: { borderWidth: 1, borderColor: '#DDD', borderRadius: 6, padding: 9, marginBottom: 9, backgroundColor: '#FAFAFA' },
   btn: { backgroundColor: '#1565C0', padding: 12, borderRadius: 8, alignItems: 'center' },
   btnTxt: { color: '#FFF', fontWeight: 'bold', fontSize: 14 },
+  supportBox: { marginTop: 12, backgroundColor: '#FFF8E1', padding: 8, borderRadius: 6, borderWidth: 1, borderColor: '#FFE082', alignItems: 'center' },
+  supportTxt: { fontSize: 12, color: '#5D4037' },
+  supportNum: { fontSize: 15, fontWeight: 'bold', color: '#E65100', marginTop: 2 },
 });
