@@ -61,8 +61,8 @@ const m = StyleSheet.create({
   btnTxt: { color: '#FFF', fontWeight: 'bold', fontSize: 14 },
   supportBox: { marginTop: 14, backgroundColor: '#F1F8E9', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#C5E1A5', alignItems: 'center' },
   supportTxt: { fontSize: 13, color: '#2E7D32', fontWeight: 'bold', textAlign: 'center', marginBottom: 6 },
-  waBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#25D366', paddingVertical: 6, paddingHorizontal: 14, borderRadius: 20, marginBottom: 6 },
-  waLogo: { width: 20, height: 20, marginRight: 6 },
+  waBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#25D366', paddingVertical: 7, paddingHorizontal: 16, borderRadius: 20, marginBottom: 6 },
+  waLogo: { width: 22, height: 22, marginRight: 7, backgroundColor: '#FFF', borderRadius: 11 },
   waUser: { color: '#FFF', fontWeight: 'bold', fontSize: 14 },
   supportNum: { fontSize: 16, fontWeight: 'bold', color: '#1B5E20' },
 });
