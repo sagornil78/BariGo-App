@@ -152,9 +152,187 @@ export default function App() {
     setMoilaBill(item.moila_bill ? String(item.moila_bill) : ''); setOtherBill(item.other_bill ? String(item.other_bill) : '');
     setPaid(item.paid ? String(item.paid) : ''); setPaidDate(item.paid_date || getToday()); setShowForm(true);
   };
-
   const saveFlat = async () => {
     if (!flatNo || !tenant || !rent) return showMsg('তথ্য অসম্পূর্ণ', 'ফ্ল্যাট নং, ভাড়াটিয়ার নাম এবং মাসিক ভাড়া দিন');
     const g = Number(gasBill) || 0, c = Number(currentBill) || 0, m = Number(moilaBill) || 0, o = Number(otherBill) || 0, paidAmt = Number(paid) || 0;
     const itemData = {
       user_id: user.id, flat_no: flatNo, tenant, phone: phone || 'N/A', nid: nid || 'N/A',
+      join_date: joinDate.trim() || getToday(), billing_month: billingMonth.trim() || getCurrentMonth(),
+      advance: Number(advance) || 0, prev_due: Number(prevDue) || 0, rent: Number(rent) || 0, gas_bill: g, current_bill: c, moila_bill: m, other_bill: o,
+      utility: g + c + m + o, paid: paidAmt, paid_date: paidAmt > 0 ? (paidDate.trim() || getToday()) : 'বাকি'
+    };
+    if (editId) {
+      const { data, error } = await supabase.from('flats').update(itemData).eq('id', editId).select();
+      if (error) return showMsg('আপডেট হয়নি', error.message);
+      if (data) setFlats(flats.map((f) => (f.id === editId ? data[0] : f)));
+      showMsg('সফল', 'তথ্য আপডেট হয়েছে!');
+    } else {
+      const { data, error } = await supabase.from('flats').insert([itemData]).select();
+      if (error) return showMsg('সেভ হয়নি', error.message);
+      if (data) setFlats([data[0], ...flats]);
+    }
+    resetForm();
+  };
+
+  const deleteFlat = async (id) => {
+    if (Platform.OS === 'web' && !window.confirm('আপনি কি নিশ্চিত যে ডিলিট করতে চান?')) return;
+    const { error } = await supabase.from('flats').delete().eq('id', id);
+    if (error) return showMsg('ডিলিট হয়নি', error.message);
+    setFlats(flats.filter((item) => item.id !== id));
+  };
+
+  const submitPayment = async () => {
+    if (!trxId.trim()) return showMsg('TrxID দিন', 'টাকা পাঠানোর পর TrxID লিখুন');
+    const { error } = await supabase.from('profiles').update({ trx_id: trxId, payment_method: payMethod, status: 'pending' }).eq('id', user.id);
+    if (error) return showMsg('সমস্যা', error.message);
+    setPayStatus('pending'); setShowPayModal(false); showMsg('ধন্যবাদ!', `পেমেন্ট তথ্য জমা হয়েছে। যাচাই করে শীঘ্রই Pro চালু করা হবে। যেকোনো প্রয়োজনে whatsapp jogajog korun @sagornil (${SUPPORT_PHONE})`);
+  };
+
+  const shareReceipt = async (item) => {
+    const total = calcTotal(item), due = total - Number(item.paid || 0);
+    if (Platform.OS === 'web') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 600;
+      canvas.height = 760;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, 600, 760);
+      ctx.fillStyle = '#0D47A1';
+      ctx.fillRect(0, 0, 600, 115);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText(`🏠 ${APP_NAME} - ভাড়ার রসিদ`, 30, 52);
+      ctx.font = '18px sans-serif';
+      ctx.fillText(`মাস: ${item.billing_month || getCurrentMonth()} | মালিক: ${ownerName}`, 30, 88);
+
+      ctx.fillStyle = '#222222';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText(`ফ্ল্যাট নং: ${item.flat_no}   |   ভাড়াটিয়া: ${item.tenant}`, 30, 155);
+      ctx.font = '17px sans-serif';
+      ctx.fillStyle = '#555555';
+      ctx.fillText(`মোবাইল: ${item.phone}  |  NID: ${item.nid || 'N/A'}`, 30, 188);
+      ctx.fillText(`বাসায় ওঠার তারিখ: ${item.join_date || '-'}  |  অ্যাডভান্স: ৳${item.advance || 0}`, 30, 218);
+
+      ctx.strokeStyle = '#DDDDDD';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(30, 240); ctx.lineTo(570, 240); ctx.stroke();
+
+      const rows = [
+        ['আগের মাসের বকেয়া', `৳${item.prev_due || 0}`],
+        ['মাসিক ভাড়া', `৳${item.rent || 0}`],
+        ['গ্যাস বিল', `৳${item.gas_bill || 0}`],
+        ['কারেন্ট বিল', `৳${item.current_bill || 0}`],
+        ['ময়লা বিল', `৳${item.moila_bill || 0}`],
+        ['অন্যান্য বিল', `৳${item.other_bill || 0}`]
+      ];
+      let y = 280;
+      ctx.font = '19px sans-serif';
+      rows.forEach(([label, val]) => {
+        ctx.fillStyle = '#333333';
+        ctx.fillText(label, 35, y);
+        ctx.fillText(val, 460, y);
+        y += 40;
+      });
+
+      ctx.beginPath(); ctx.moveTo(30, y - 15); ctx.lineTo(570, y - 15); ctx.stroke();
+
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillStyle = '#0D47A1';
+      ctx.fillText('সর্বমোট বিল:', 35, y + 25);
+      ctx.fillText(`৳${total}`, 460, y + 25);
+
+      ctx.fillStyle = '#2E7D32';
+      ctx.fillText(`জমা (${item.paid_date || '-'}):`, 35, y + 68);
+      ctx.fillText(`৳${item.paid || 0}`, 460, y + 68);
+
+      ctx.fillStyle = due > 0 ? '#C62828' : '#1B5E20';
+      ctx.fillText(due > 0 ? 'বর্তমান বকেয়া:' : 'অবস্থা:', 35, y + 112);
+      ctx.fillText(due > 0 ? `৳${due}` : 'পরিশোধিত', 460, y + 112);
+
+      ctx.fillStyle = '#F5F5F5';
+      ctx.fillRect(0, 700, 600, 60);
+      ctx.fillStyle = '#777777';
+      ctx.font = '15px sans-serif';
+      ctx.fillText(`Generated by ${APP_NAME}  •  Developed by ${OWNER_NAME}`, 30, 736);
+
+      const fileName = `Receipt_${item.flat_no}_${item.tenant}.jpg`;
+      const link = document.createElement('a');
+      link.download = fileName;
+      link.href = canvas.toDataURL('image/jpeg', 0.95);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showMsg('ডাউনলোড সফল!', 'রসিদ JPG ছবিটি আপনার ফোনের গ্যালারি/ডাউনলোড ফোল্ডারে সেভ হয়েছে। এখন WhatsApp-এ পাঠাতে পারবেন।');
+    }
+  };
+
+  const allMonths = Array.from(new Set([getCurrentMonth(), ...flats.map((f) => f.billing_month || getCurrentMonth()), 'all']));
+  const monthFlats = selectedMonth === 'all' ? flats : flats.filter((f) => (f.billing_month || getCurrentMonth()) === selectedMonth);
+
+  const allowedIds = new Set([...monthFlats].reverse().slice(0, 3).map((item) => item.id));
+  const isItemLocked = (item) => !isPro && !allowedIds.has(item.id);
+
+  const unlockedMonthFlats = monthFlats.filter((item) => !isItemLocked(item));
+
+  const totalRent = unlockedMonthFlats.reduce((sum, i) => sum + calcTotal(i), 0);
+  const totalCollected = unlockedMonthFlats.reduce((sum, i) => sum + Number(i.paid || 0), 0);
+  const totalDue = totalRent - totalCollected;
+  const totalAdvance = unlockedMonthFlats.reduce((sum, i) => sum + Number(i.advance || 0), 0);
+  const paidCount = unlockedMonthFlats.filter((i) => calcTotal(i) - Number(i.paid || 0) <= 0).length;
+  const dueCount = unlockedMonthFlats.length - paidCount;
+  const uniqueFlatsCount = new Set(flats.map((f) => f.flat_no)).size;
+
+  const filteredFlats = monthFlats.filter((item) => {
+    const due = calcTotal(item) - Number(item.paid || 0);
+    if (filter === 'paid' && due > 0) return false;
+    if (filter === 'due' && due <= 0) return false;
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      return (item.flat_no || '').toLowerCase().includes(q) || (item.tenant || '').toLowerCase().includes(q) || (item.phone || '').includes(q);
+    }
+    return true;
+  });
+
+  if (!user) {
+    return h(SafeAreaView, { style: s.authBox },
+      h(Text, { style: s.logo }, `🏠 ${APP_NAME}`), h(Text, { style: s.sub }, 'সব বাড়ির মালিকদের সহজ হিসাব খাতা'),
+      h(View, { style: s.card },
+        h(Text, { style: s.title }, isRegister ? 'নতুন অ্যাকাউন্ট খুলুন' : 'লগইন করুন'),
+        isRegister && h(TextInput, { style: s.input, placeholder: 'বাড়ির মালিকের নাম লিখুন', value: ownerName, onChangeText: setOwnerName }),
+        h(TextInput, { style: s.input, placeholder: 'ইমেইল দিন', value: email, onChangeText: setEmail, autoCapitalize: 'none' }),
+        h(TextInput, { style: s.input, placeholder: 'পাসওয়ার্ড দিন (কমপক্ষে ৬ অক্ষর)', value: password, onChangeText: setPassword, secureTextEntry: true }),
+        h(TouchableOpacity, { style: s.btn, onPress: handleAuth, disabled: loading }, h(Text, { style: s.btnTxt }, loading ? 'অপেক্ষা করুন...' : isRegister ? 'সাইন আপ করুন' : 'প্রবেশ করুন')),
+        h(TouchableOpacity, { onPress: () => setIsRegister(!isRegister) }, h(Text, { style: s.link }, isRegister ? 'আগে থেকেই অ্যাকাউন্ট আছে? লগইন করুন' : 'নতুন ব্যবহারকারী? ফ্রি অ্যাকাউন্ট খুলুন'))
+      ),
+      h(View, { style: s.creditBox },
+        h(Text, { style: s.creditSub }, 'Developed by'),
+        h(Text, { style: s.creditName }, OWNER_NAME),
+        h(Text, { style: [s.creditSub, { marginTop: 4, color: '#0D47A1', fontWeight: 'bold' }] }, `📞 যেকোনো প্রয়োজনে whatsapp jogajog korun @sagornil (${SUPPORT_PHONE})`)
+      )
+    );
+  }
+
+  return h(SafeAreaView, { style: s.container },
+    h(View, { style: s.header },
+      h(View, null,
+        h(Text, { style: s.hTitle }, `🏠 ${APP_NAME} ${isPro ? 'PRO' : ''}`),
+        h(Text, { style: s.hSub }, isPro ? (proExpiry ? `মেয়াদ: ${proExpiry}` : 'আনলিমিটেড প্ল্যান সক্রিয়') : `ফ্রি প্ল্যান (${Math.min(uniqueFlatsCount, 3)}/3টি ফ্ল্যাট সক্রিয়)`)
+      ),
+      h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 6 } },
+        h(TouchableOpacity, { onPress: openProfileSettings, style: [s.outBtn, { backgroundColor: '#E3F2FD' }] },
+          h(Text, { style: [s.outTxt, { color: '#0D47A1' }] }, `👤 ${ownerName} ⚙️`)
+        ),
+        h(TouchableOpacity, { onPress: () => { setUser(null); setOwnerName(''); setShowProfileBox(false); }, style: s.outBtn },
+          h(Text, { style: s.outTxt }, 'লগআউট')
+        )
+      )
+    ),
+    h(ScrollView, { contentContainerStyle: s.pad },
+      showProfileBox && h(View, { style: [s.card, { borderWidth: 1, borderColor: '#1565C0', marginBottom: 10 }] },
+        h(Text, { style: s.title }, '👤 প্রোফাইল ও পাসওয়ার্ড পরিবর্তন'),
+        h(Text, { style: { fontSize: 12, color: '#555', marginBottom: 6 } }, `ইমেইল: ${user.email}`),
+        h(TextInput, { style: s.input, placeholder: 'বাড়ির মালিকের নতুন নাম', value: editOwnerName, onChangeText: setEditOwnerName }),
+        h(TextInput, { style: s.input, placeholder: 'নতুন পাসওয়ার্ড দিন (পরিবর্তন না করলে খালি রাখুন)', value: newPassword, onChangeText: setNewPassword, secureTextEntry: true }),
+        h(View, { style: { flexDirection: 'row', gap: 8 } },
