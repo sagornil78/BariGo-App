@@ -33,6 +33,11 @@ export default function App() {
   const [moilaBill, setMoilaBill] = useState(''), [otherBill, setOtherBill] = useState(''), [paid, setPaid] = useState(''), [paidDate, setPaidDate] = useState(getToday());
   const [showForm, setShowForm] = useState(false), [editId, setEditId] = useState(null), [showPayModal, setShowPayModal] = useState(false), [payMethod, setPayMethod] = useState('bKash'), [trxId, setTrxId] = useState('');
 
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) setUser(session.user);
+    });
+  }, []);
   useEffect(() => { if (user) fetchData(); }, [user]);
 
   const calcTotal = (i) => {
@@ -324,9 +329,10 @@ export default function App() {
         h(TouchableOpacity, { onPress: openProfileSettings, style: [s.outBtn, { backgroundColor: '#E3F2FD' }] },
           h(Text, { style: [s.outTxt, { color: '#0D47A1' }] }, `👤 ${ownerName} ⚙️`)
         ),
-        h(TouchableOpacity, { onPress: () => { setUser(null); setOwnerName(''); setShowProfileBox(false); }, style: s.outBtn },
+                h(TouchableOpacity, { onPress: async () => { await supabase.auth.signOut(); setUser(null); setOwnerName(''); setShowProfileBox(false); }, style: s.outBtn },
           h(Text, { style: s.outTxt }, 'লগআউট')
         )
+
       )
     ),
     h(ScrollView, { contentContainerStyle: s.pad },
