@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, View, Text, TextInput, TouchableOpacity, Alert, ScrollView, Platform, Image, Linking } from 'react-native';
-const WA_ICON = 'https://flaticon.com';
-
-
+import { SafeAreaView, View, Text, TextInput, TouchableOpacity, Alert, ScrollView, Platform, Linking } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
 import PayModal from './PayModal';
 import { s } from './styles';
 
 const APP_NAME = 'BariGo', OWNER_NAME = 'SaGor', SUPPORT_PHONE = '01611444900', PAYMENT_NUMBER = '01611444900 (bKash Send Money)';
+const WA_LINK = 'https://wa.me' + SUPPORT_PHONE;
 const SUPABASE_URL = 'https://' + ['wmyrqlnoevdjigoevmey', 'supabase', 'co'].join('.');
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndteXJxbG5vZXZkamlnb2V2bWV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5OTk5NzAsImV4cCI6MjExMzU3NTk3MH0.lfAJVEfXII2RcPG_js0__8HxbvJoViuKixY0Mk1M6Kc';
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -119,6 +117,15 @@ export default function App() {
     } catch (err) { setLoading(false); showMsg('নেটওয়ার্ক সমস্যা', err.message); }
   };
 
+  const handleForgotPassword = async () => {
+    if (!email.trim()) return showMsg('ইমেইল দিন', 'আগে উপরের ঘরে আপনার অ্যাকাউন্টের ইমেইলটি লিখুন, তারপর এই বাটনে ক্লিক করুন।');
+    setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+    setLoading(false);
+    if (error) return showMsg('সমস্যা', error.message);
+    showMsg('ইমেইল পাঠানো হয়েছে!', 'আপনার ইমেইল ইনবক্স (বা Spam ফোল্ডার) চেক করুন। সেখানে থাকা লিংকে ক্লিক করে নতুন পাসওয়ার্ড সেট করতে পারবেন।');
+  };
+
   const openProfileSettings = () => {
     setEditOwnerName(ownerName); setNewPassword(''); setShowProfileBox(!showProfileBox);
   };
@@ -139,7 +146,6 @@ export default function App() {
     }
     setNewPassword(''); setShowProfileBox(false);
   };
-
   const resetForm = () => {
     setEditId(null); setFlatNo(''); setTenant(''); setPhone(''); setNid(''); setJoinDate(getToday()); setBillingMonth(getCurrentMonth());
     setAdvance(''); setPrevDue(''); setRent(''); setGasBill(''); setCurrentBill(''); setMoilaBill(''); setOtherBill(''); setPaid(''); setPaidDate(getToday()); setShowForm(false);
@@ -160,6 +166,7 @@ export default function App() {
     setMoilaBill(item.moila_bill ? String(item.moila_bill) : ''); setOtherBill(item.other_bill ? String(item.other_bill) : '');
     setPaid(item.paid ? String(item.paid) : ''); setPaidDate(item.paid_date || getToday()); setShowForm(true);
   };
+
   const saveFlat = async () => {
     if (!flatNo || !tenant || !rent) return showMsg('তথ্য অসম্পূর্ণ', 'ফ্ল্যাট নং, ভাড়াটিয়ার নাম এবং মাসিক ভাড়া দিন');
     const g = Number(gasBill) || 0, c = Number(currentBill) || 0, m = Number(moilaBill) || 0, o = Number(otherBill) || 0, paidAmt = Number(paid) || 0;
@@ -193,7 +200,7 @@ export default function App() {
     if (!trxId.trim()) return showMsg('TrxID দিন', 'টাকা পাঠানোর পর TrxID লিখুন');
     const { error } = await supabase.from('profiles').update({ trx_id: trxId, payment_method: payMethod, status: 'pending' }).eq('id', user.id);
     if (error) return showMsg('সমস্যা', error.message);
-    setPayStatus('pending'); setShowPayModal(false); showMsg('ধন্যবাদ!', `পেমেন্ট তথ্য জমা হয়েছে। যাচাই করে শীঘ্রই Pro চালু করা হবে। যেকোনো প্রয়োজনে whatsapp jogajog korun @sagornil (${SUPPORT_PHONE})`);
+    setPayStatus('pending'); setShowPayModal(false); showMsg('ধন্যবাদ!', `পেমেন্ট তথ্য জমা হয়েছে। যাচাই করে শীঘ্রই Pro চালু করা হবে। যেকোনো প্রয়োজনে হোয়াটসঅ্যাপে যোগাযোগ করুন @sagornil (${SUPPORT_PHONE})`);
   };
 
   const shareReceipt = async (item) => {
@@ -275,13 +282,11 @@ export default function App() {
       showMsg('ডাউনলোড সফল!', 'রসিদ JPG ছবিটি আপনার ফোনের গ্যালারি/ডাউনলোড ফোল্ডারে সেভ হয়েছে। এখন WhatsApp-এ পাঠাতে পারবেন।');
     }
   };
-
   const allMonths = Array.from(new Set([getCurrentMonth(), ...flats.map((f) => f.billing_month || getCurrentMonth()), 'all']));
   const monthFlats = selectedMonth === 'all' ? flats : flats.filter((f) => (f.billing_month || getCurrentMonth()) === selectedMonth);
 
   const allowedIds = new Set([...monthFlats].reverse().slice(0, 3).map((item) => item.id));
   const isItemLocked = (item) => !isPro && !allowedIds.has(item.id);
-
   const unlockedMonthFlats = monthFlats.filter((item) => !isItemLocked(item));
 
   const totalRent = unlockedMonthFlats.reduce((sum, i) => sum + calcTotal(i), 0);
@@ -303,6 +308,21 @@ export default function App() {
     return true;
   });
 
+  const renderSupportFooter = () => h(View, { style: s.creditBox },
+    h(Text, { style: s.creditSub }, 'Developed by'),
+    h(Text, { style: s.creditName }, OWNER_NAME),
+    h(View, { style: { marginTop: 10, backgroundColor: '#F1F8E9', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#C5E1A5', alignItems: 'center' } },
+      h(Text, { style: { fontSize: 13, color: '#2E7D32', fontWeight: 'bold', marginBottom: 6 } }, 'যেকোনো প্রয়োজনে হোয়াটসঅ্যাপে যোগাযোগ করুন'),
+      h(TouchableOpacity, { onPress: () => Linking.openURL(WA_LINK), style: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#25D366', paddingVertical: 7, paddingHorizontal: 16, borderRadius: 20, marginBottom: 6 } },
+        h(View, { style: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', marginRight: 7 } },
+          h(Text, { style: { fontSize: 13 } }, '💬')
+        ),
+        h(Text, { style: { color: '#FFF', fontWeight: 'bold', fontSize: 14 } }, 'WhatsApp: @sagornil')
+      ),
+      h(Text, { style: { fontSize: 16, fontWeight: 'bold', color: '#1B5E20' } }, SUPPORT_PHONE)
+    )
+  );
+
   if (!user) {
     return h(SafeAreaView, { style: s.authBox },
       h(Text, { style: s.logo }, `🏠 ${APP_NAME}`), h(Text, { style: s.sub }, 'সব বাড়ির মালিকদের সহজ হিসাব খাতা'),
@@ -312,23 +332,12 @@ export default function App() {
         h(TextInput, { style: s.input, placeholder: 'ইমেইল দিন', value: email, onChangeText: setEmail, autoCapitalize: 'none' }),
         h(TextInput, { style: s.input, placeholder: 'পাসওয়ার্ড দিন (কমপক্ষে ৬ অক্ষর)', value: password, onChangeText: setPassword, secureTextEntry: true }),
         h(TouchableOpacity, { style: s.btn, onPress: handleAuth, disabled: loading }, h(Text, { style: s.btnTxt }, loading ? 'অপেক্ষা করুন...' : isRegister ? 'সাইন আপ করুন' : 'প্রবেশ করুন')),
-        h(TouchableOpacity, { onPress: () => setIsRegister(!isRegister) }, h(Text, { style: s.link }, isRegister ? 'আগে থেকেই অ্যাকাউন্ট আছে? লগইন করুন' : 'নতুন ব্যবহারকারী? ফ্রি অ্যাকাউন্ট খুলুন'))
-      ),
-         h(View, { style: s.creditBox },
-        h(Text, { style: s.creditSub }, 'Developed by'),
-        h(Text, { style: s.creditName }, OWNER_NAME),
-        h(View, { style: { marginTop: 10, backgroundColor: '#F1F8E9', padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#C5E1A5', alignItems: 'center' } },
-          h(Text, { style: { fontSize: 13, color: '#2E7D32', fontWeight: 'bold', marginBottom: 6 } }, 'যেকোনো প্রয়োজনে হোয়াটসঅ্যাপে যোগাযোগ করুন'),
-          h(TouchableOpacity, { onPress: () => Linking.openURL('https://wa.me'), style: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#25D366', paddingVertical: 6, paddingHorizontal: 14, borderRadius: 20, marginBottom: 5 } },
-            h(View, { style: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', marginRight: 6 } },
-              h(Image, { source: { uri: WA_ICON }, style: { width: 15, height: 15 } })
-            ),
-            h(Text, { style: { color: '#FFF', fontWeight: 'bold', fontSize: 13 } }, '@sagornil')
-          ),
-          h(Text, { style: { fontSize: 15, fontWeight: 'bold', color: '#1B5E20' } }, SUPPORT_PHONE)
+        h(TouchableOpacity, { onPress: () => setIsRegister(!isRegister) }, h(Text, { style: s.link }, isRegister ? 'আগে থেকেই অ্যাকাউন্ট আছে? লগইন করুন' : 'নতুন ব্যবহারকারী? ফ্রি অ্যাকাউন্ট খুলুন')),
+        !isRegister && h(TouchableOpacity, { onPress: handleForgotPassword, style: { marginTop: 8 } },
+          h(Text, { style: { textAlign: 'center', color: '#C62828', fontSize: 13, fontWeight: 'bold' } }, 'পাসওয়ার্ড ভুলে গেছেন? রিসেট করুন')
         )
-      )
-
+      ),
+      renderSupportFooter()
     );
   }
 
@@ -342,10 +351,9 @@ export default function App() {
         h(TouchableOpacity, { onPress: openProfileSettings, style: [s.outBtn, { backgroundColor: '#E3F2FD' }] },
           h(Text, { style: [s.outTxt, { color: '#0D47A1' }] }, `👤 ${ownerName} ⚙️`)
         ),
-                h(TouchableOpacity, { onPress: async () => { await supabase.auth.signOut(); setUser(null); setOwnerName(''); setShowProfileBox(false); }, style: s.outBtn },
+        h(TouchableOpacity, { onPress: async () => { await supabase.auth.signOut(); setUser(null); setOwnerName(''); setShowProfileBox(false); }, style: s.outBtn },
           h(Text, { style: s.outTxt }, 'লগআউট')
         )
-
       )
     ),
     h(ScrollView, { contentContainerStyle: s.pad },
@@ -392,66 +400,3 @@ export default function App() {
         h(TextInput, { style: s.input, placeholder: 'আগের মাসের বকেয়া (যদি থাকে)', keyboardType: 'numeric', value: prevDue, onChangeText: setPrevDue }),
         h(TextInput, { style: s.input, placeholder: 'মাসিক ভাড়া (টাকা)', keyboardType: 'numeric', value: rent, onChangeText: setRent }),
         h(TextInput, { style: s.input, placeholder: 'গ্যাস বিল (টাকা)', keyboardType: 'numeric', value: gasBill, onChangeText: setGasBill }),
-        h(TextInput, { style: s.input, placeholder: 'কারেন্ট বিল (টাকা)', keyboardType: 'numeric', value: currentBill, onChangeText: setCurrentBill }),
-        h(TextInput, { style: s.input, placeholder: 'ময়লা বিল (টাকা)', keyboardType: 'numeric', value: moilaBill, onChangeText: setMoilaBill }),
-        h(TextInput, { style: s.input, placeholder: 'অন্যান্য বিল (টাকা)', keyboardType: 'numeric', value: otherBill, onChangeText: setOtherBill }),
-        h(TextInput, { style: s.input, placeholder: 'কত টাকা জমা দিয়েছে?', keyboardType: 'numeric', value: paid, onChangeText: setPaid }),
-        h(TextInput, { style: s.input, placeholder: 'টাকা জমার তারিখ (DD/MM/YYYY)', value: paidDate, onChangeText: setPaidDate }),
-        h(TouchableOpacity, { style: s.btn, onPress: saveFlat }, h(Text, { style: s.btnTxt }, editId ? 'আপডেট করুন' : 'সেভ করুন'))
-      ),
-      h(TextInput, { style: [s.input, { marginTop: 10, backgroundColor: '#FFF' }], placeholder: '🔍 ফ্ল্যাট নং বা ভাড়াটিয়ার নাম দিয়ে খুঁজুন...', value: search, onChangeText: setSearch }),
-      h(View, { style: { flexDirection: 'row', gap: 6, marginBottom: 10 } },
-        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'all' ? '#1565C0' : '#E0E0E0' }], onPress: () => setFilter('all') }, h(Text, { style: [s.rTxt, { color: filter === 'all' ? '#FFF' : '#333' }] }, `সব (${unlockedMonthFlats.length})`)),
-        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'paid' ? '#2E7D32' : '#E8F5E9' }], onPress: () => setFilter('paid') }, h(Text, { style: [s.rTxt, { color: filter === 'paid' ? '#FFF' : '#2E7D32' }] }, `পরিশোধিত (${paidCount})`)),
-        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'due' ? '#C62828' : '#FFEBEE' }], onPress: () => setFilter('due') }, h(Text, { style: [s.rTxt, { color: filter === 'due' ? '#FFF' : '#C62828' }] }, `বকেয়া (${dueCount})`))
-      ),
-      filteredFlats.map((item) => {
-        const locked = isItemLocked(item);
-        if (locked) {
-          return h(View, { key: item.id, style: [s.fCard, { backgroundColor: '#F5F5F5', borderColor: '#BDBDBD', borderWidth: 1 }] },
-            h(View, { style: s.fTop },
-              h(Text, { style: [s.fTitle, { color: '#616161' }] }, `🔒 ফ্ল্যাট: ${item.flat_no} - [তথ্য লক করা]`),
-              h(Text, { style: [s.badge, { backgroundColor: '#FFE082', color: '#E65100' }] }, 'PRO প্রয়োজন')
-            ),
-            h(Text, { style: [s.fDet, { color: '#757575', marginTop: 4 }] }, 'ফ্রি প্ল্যানে সর্বোচ্চ ৩টি ফ্ল্যাটের তথ্য দেখা যায়। আপনার Pro প্ল্যানের মেয়াদ শেষ হওয়ায় এই ফ্ল্যাটের ভাড়াটিয়ার তথ্য ও হিসাব লক হয়ে আছে।'),
-            h(TouchableOpacity, { style: [s.btn, { marginTop: 10, backgroundColor: '#E65100', paddingVertical: 8 }], onPress: () => setShowPayModal(true) },
-              h(Text, { style: s.btnTxt }, '🔓 আনলক করতে Pro প্ল্যান নিন (৯৯ টাকা/মাস)')
-            )
-          );
-        }
-
-        const total = calcTotal(item), due = total - Number(item.paid || 0);
-        return h(View, { key: item.id, style: s.fCard },
-          h(View, { style: s.fTop }, h(Text, { style: s.fTitle }, `${item.flat_no} - ${item.tenant}`), h(Text, { style: [s.badge, { backgroundColor: due <= 0 ? '#C8E6C9' : '#FFCDD2', color: due <= 0 ? '#1B5E20' : '#B71C1C' }] }, due <= 0 ? 'পরিশোধিত' : `বকেয়া: ৳${due}`)),
-          h(Text, { style: [s.fDet, { fontWeight: 'bold', color: '#1565C0' }] }, `মাস: ${item.billing_month || getCurrentMonth()} | ওঠার তারিখ: ${item.join_date || '-'}`),
-          h(Text, { style: s.fDet }, `মোবাইল: ${item.phone} | NID: ${item.nid || 'N/A'} | অ্যাডভান্স: ৳${item.advance || 0}`),
-          Number(item.prev_due) > 0 && h(Text, { style: [s.fDet, { color: '#C62828', fontWeight: 'bold' }] }, `⚠️ আগের মাসের বকেয়া যুক্ত: ৳${item.prev_due}`),
-          h(Text, { style: s.fDet }, `ভাড়া: ৳${item.rent || 0} | গ্যাস: ৳${item.gas_bill || 0} | কারেন্ট: ৳${item.current_bill || 0}`),
-          h(Text, { style: s.fDet }, `ময়লা: ৳${item.moila_bill || 0} | অন্যান্য: ৳${item.other_bill || 0} | মোট: ৳${total}`),
-          h(Text, { style: s.fDet }, `জমা: ৳${item.paid || 0} ${Number(item.paid) > 0 && item.paid_date ? `(তারিখ: ${item.paid_date})` : ''}`),
-          h(View, { style: { flexDirection: 'row', gap: 8, marginTop: 8 } },
-            h(TouchableOpacity, { style: [s.rBtn, { flex: 1 }], onPress: () => shareReceipt(item) }, h(Text, { style: s.rTxt }, 'রসিদ')),
-            h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: '#FFF3E0' }], onPress: () => startEdit(item) }, h(Text, { style: [s.rTxt, { color: '#E65100' }] }, 'এডিট')),
-            h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: '#FFEBEE' }], onPress: () => deleteFlat(item.id) }, h(Text, { style: [s.rTxt, { color: '#C62828' }] }, 'ডিলিট'))
-          )
-        );
-      }),
-            h(View, { style: s.creditBox },
-        h(Text, { style: s.creditSub }, 'Developed by'),
-        h(Text, { style: s.creditName }, OWNER_NAME),
-        h(View, { style: { marginTop: 10, backgroundColor: '#F1F8E9', padding: 10, borderRadius: 8, borderWidth: 1, borderColor: '#C5E1A5', alignItems: 'center' } },
-          h(Text, { style: { fontSize: 13, color: '#2E7D32', fontWeight: 'bold', marginBottom: 6 } }, 'যেকোনো প্রয়োজনে হোয়াটসঅ্যাপে যোগাযোগ করুন'),
-          h(TouchableOpacity, { onPress: () => Linking.openURL('https://wa.me'), style: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#25D366', paddingVertical: 6, paddingHorizontal: 14, borderRadius: 20, marginBottom: 5 } },
-            h(View, { style: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFF', justifyContent: 'center', alignItems: 'center', marginRight: 6 } },
-              h(Image, { source: { uri: WA_ICON }, style: { width: 15, height: 15 } })
-            ),
-            h(Text, { style: { color: '#FFF', fontWeight: 'bold', fontSize: 13 } }, '@sagornil')
-          ),
-          h(Text, { style: { fontSize: 15, fontWeight: 'bold', color: '#1B5E20' } }, SUPPORT_PHONE)
-        )
-      )
-
-    ),
-    h(PayModal, { visible: showPayModal, onClose: () => setShowPayModal(false), payNumber: PAYMENT_NUMBER, payMethod: payMethod, setPayMethod: setPayMethod, trxId: trxId, setTrxId: setTrxId, onSubmit: submitPayment })
-  );
-}
