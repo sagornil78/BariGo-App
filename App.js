@@ -336,7 +336,6 @@ export default function App() {
         h(TextInput, { style: s.input, placeholder: 'বাড়ির মালিকের নতুন নাম', value: editOwnerName, onChangeText: setEditOwnerName }),
         h(TextInput, { style: s.input, placeholder: 'নতুন পাসওয়ার্ড দিন (পরিবর্তন না করলে খালি রাখুন)', value: newPassword, onChangeText: setNewPassword, secureTextEntry: true }),
         h(View, { style: { flexDirection: 'row', gap: 8 } },
-        h(View, { style: { flexDirection: 'row', gap: 8 } },
           h(TouchableOpacity, { style: [s.btn, { flex: 1 }], onPress: updateProfileAndPassword }, h(Text, { style: s.btnTxt }, 'আপডেট করুন')),
           h(TouchableOpacity, { style: [s.btn, { flex: 1, backgroundColor: '#757575' }], onPress: () => setShowProfileBox(false) }, h(Text, { style: s.btnTxt }, 'বন্ধ করুন'))
         )
