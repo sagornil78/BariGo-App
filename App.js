@@ -400,3 +400,52 @@ export default function App() {
         h(TextInput, { style: s.input, placeholder: 'আগের মাসের বকেয়া (যদি থাকে)', keyboardType: 'numeric', value: prevDue, onChangeText: setPrevDue }),
         h(TextInput, { style: s.input, placeholder: 'মাসিক ভাড়া (টাকা)', keyboardType: 'numeric', value: rent, onChangeText: setRent }),
         h(TextInput, { style: s.input, placeholder: 'গ্যাস বিল (টাকা)', keyboardType: 'numeric', value: gasBill, onChangeText: setGasBill }),
+        h(TextInput, { style: s.input, placeholder: 'কারেন্ট বিল (টাকা)', keyboardType: 'numeric', value: currentBill, onChangeText: setCurrentBill }),
+        h(TextInput, { style: s.input, placeholder: 'ময়লা বিল (টাকা)', keyboardType: 'numeric', value: moilaBill, onChangeText: setMoilaBill }),
+        h(TextInput, { style: s.input, placeholder: 'অন্যান্য বিল (টাকা)', keyboardType: 'numeric', value: otherBill, onChangeText: setOtherBill }),
+        h(TextInput, { style: s.input, placeholder: 'কত টাকা জমা দিয়েছে?', keyboardType: 'numeric', value: paid, onChangeText: setPaid }),
+        h(TextInput, { style: s.input, placeholder: 'টাকা জমার তারিখ (DD/MM/YYYY)', value: paidDate, onChangeText: setPaidDate }),
+        h(TouchableOpacity, { style: s.btn, onPress: saveFlat }, h(Text, { style: s.btnTxt }, editId ? 'আপডেট করুন' : 'সেভ করুন'))
+      ),
+      h(TextInput, { style: [s.input, { marginTop: 10, backgroundColor: '#FFF' }], placeholder: '🔍 ফ্ল্যাট নং বা ভাড়াটিয়ার নাম দিয়ে খুঁজুন...', value: search, onChangeText: setSearch }),
+      h(View, { style: { flexDirection: 'row', gap: 6, marginBottom: 10 } },
+        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'all' ? '#1565C0' : '#E0E0E0' }], onPress: () => setFilter('all') }, h(Text, { style: [s.rTxt, { color: filter === 'all' ? '#FFF' : '#333' }] }, `সব (${unlockedMonthFlats.length})`)),
+        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'paid' ? '#2E7D32' : '#E8F5E9' }], onPress: () => setFilter('paid') }, h(Text, { style: [s.rTxt, { color: filter === 'paid' ? '#FFF' : '#2E7D32' }] }, `পরিশোধিত (${paidCount})`)),
+        h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: filter === 'due' ? '#C62828' : '#FFEBEE' }], onPress: () => setFilter('due') }, h(Text, { style: [s.rTxt, { color: filter === 'due' ? '#FFF' : '#C62828' }] }, `বকেয়া (${dueCount})`))
+      ),
+      filteredFlats.map((item) => {
+        const locked = isItemLocked(item);
+        if (locked) {
+          return h(View, { key: item.id, style: [s.fCard, { backgroundColor: '#F5F5F5', borderColor: '#BDBDBD', borderWidth: 1 }] },
+            h(View, { style: s.fTop },
+              h(Text, { style: [s.fTitle, { color: '#616161' }] }, `🔒 ফ্ল্যাট: ${item.flat_no} - [তথ্য লক করা]`),
+              h(Text, { style: [s.badge, { backgroundColor: '#FFE082', color: '#E65100' }] }, 'PRO প্রয়োজন')
+            ),
+            h(Text, { style: [s.fDet, { color: '#757575', marginTop: 4 }] }, 'ফ্রি প্ল্যানে সর্বোচ্চ ৩টি ফ্ল্যাটের তথ্য দেখা যায়। আপনার Pro প্ল্যানের মেয়াদ শেষ হওয়ায় এই ফ্ল্যাটের ভাড়াটিয়ার তথ্য ও হিসাব লক হয়ে আছে।'),
+            h(TouchableOpacity, { style: [s.btn, { marginTop: 10, backgroundColor: '#E65100', paddingVertical: 8 }], onPress: () => setShowPayModal(true) },
+              h(Text, { style: s.btnTxt }, '🔓 আনলক করতে Pro প্ল্যান নিন (৯৯ টাকা/মাস)')
+            )
+          );
+        }
+
+        const total = calcTotal(item), due = total - Number(item.paid || 0);
+        return h(View, { key: item.id, style: s.fCard },
+          h(View, { style: s.fTop }, h(Text, { style: s.fTitle }, `${item.flat_no} - ${item.tenant}`), h(Text, { style: [s.badge, { backgroundColor: due <= 0 ? '#C8E6C9' : '#FFCDD2', color: due <= 0 ? '#1B5E20' : '#B71C1C' }] }, due <= 0 ? 'পরিশোধিত' : `বকেয়া: ৳${due}`)),
+          h(Text, { style: [s.fDet, { fontWeight: 'bold', color: '#1565C0' }] }, `মাস: ${item.billing_month || getCurrentMonth()} | ওঠার তারিখ: ${item.join_date || '-'}`),
+          h(Text, { style: s.fDet }, `মোবাইল: ${item.phone} | NID: ${item.nid || 'N/A'} | অ্যাডভান্স: ৳${item.advance || 0}`),
+          Number(item.prev_due) > 0 && h(Text, { style: [s.fDet, { color: '#C62828', fontWeight: 'bold' }] }, `⚠️ আগের মাসের বকেয়া যুক্ত: ৳${item.prev_due}`),
+          h(Text, { style: s.fDet }, `ভাড়া: ৳${item.rent || 0} | গ্যাস: ৳${item.gas_bill || 0} | কারেন্ট: ৳${item.current_bill || 0}`),
+          h(Text, { style: s.fDet }, `ময়লা: ৳${item.moila_bill || 0} | অন্যান্য: ৳${item.other_bill || 0} | মোট: ৳${total}`),
+          h(Text, { style: s.fDet }, `জমা: ৳${item.paid || 0} ${Number(item.paid) > 0 && item.paid_date ? `(তারিখ: ${item.paid_date})` : ''}`),
+          h(View, { style: { flexDirection: 'row', gap: 8, marginTop: 8 } },
+            h(TouchableOpacity, { style: [s.rBtn, { flex: 1 }], onPress: () => shareReceipt(item) }, h(Text, { style: s.rTxt }, 'রসিদ')),
+            h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: '#FFF3E0' }], onPress: () => startEdit(item) }, h(Text, { style: [s.rTxt, { color: '#E65100' }] }, 'এডিট')),
+            h(TouchableOpacity, { style: [s.rBtn, { flex: 1, backgroundColor: '#FFEBEE' }], onPress: () => deleteFlat(item.id) }, h(Text, { style: [s.rTxt, { color: '#C62828' }] }, 'ডিলিট'))
+          )
+        );
+      }),
+      renderSupportFooter()
+    ),
+    h(PayModal, { visible: showPayModal, onClose: () => setShowPayModal(false), payNumber: PAYMENT_NUMBER, payMethod: payMethod, setPayMethod: setPayMethod, trxId: trxId, setTrxId: setTrxId, onSubmit: submitPayment })
+  );
+}
