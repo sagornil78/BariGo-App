@@ -1,7 +1,11 @@
 import React from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Modal } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Modal, Image, Linking } from 'react-native';
 
 export default function PayModal({ visible, onClose, payNumber, payMethod, setPayMethod, trxId, setTrxId, onSubmit }) {
+  const openWhatsApp = () => {
+    Linking.openURL('https://wa.me');
+  };
+
   return (
     <Modal visible={visible} transparent={true} animationType="slide">
       <View style={m.bg}>
@@ -21,10 +25,19 @@ export default function PayModal({ visible, onClose, payNumber, payMethod, setPa
           <TouchableOpacity style={m.btn} onPress={onSubmit}>
             <Text style={m.btnTxt}>পেমেন্ট কনফার্ম করুন</Text>
           </TouchableOpacity>
+
           <View style={m.supportBox}>
-            <Text style={m.supportTxt}>📞 যেকোনো প্রয়োজনে whatsapp jogajog korun @sagornil</Text>
+            <Text style={m.supportTxt}>যেকোনো প্রয়োজনে হোয়াটসঅ্যাপে যোগাযোগ করুন</Text>
+            <TouchableOpacity onPress={openWhatsApp} style={m.waBtn}>
+              <Image
+                source={{ uri: 'https://wikimedia.org' }}
+                style={m.waLogo}
+              />
+              <Text style={m.waUser}>@sagornil</Text>
+            </TouchableOpacity>
             <Text style={m.supportNum}>01611444900</Text>
           </View>
+
           <TouchableOpacity onPress={onClose} style={{ marginTop: 12 }}>
             <Text style={{ textAlign: 'center', color: '#777' }}>বন্ধ করুন</Text>
           </TouchableOpacity>
@@ -46,8 +59,10 @@ const m = StyleSheet.create({
   input: { borderWidth: 1, borderColor: '#DDD', borderRadius: 6, padding: 9, marginBottom: 9, backgroundColor: '#FAFAFA' },
   btn: { backgroundColor: '#1565C0', padding: 12, borderRadius: 8, alignItems: 'center' },
   btnTxt: { color: '#FFF', fontWeight: 'bold', fontSize: 14 },
-  supportBox: { marginTop: 12, backgroundColor: '#FFF8E1', padding: 8, borderRadius: 6, borderWidth: 1, borderColor: '#FFE082', alignItems: 'center' },
-  supportTxt: { fontSize: 12, color: '#5D4037', textAlign: 'center' },
-  supportNum: { fontSize: 15, fontWeight: 'bold', color: '#E65100', marginTop: 2 },
+  supportBox: { marginTop: 14, backgroundColor: '#F1F8E9', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#C5E1A5', alignItems: 'center' },
+  supportTxt: { fontSize: 13, color: '#2E7D32', fontWeight: 'bold', textAlign: 'center', marginBottom: 6 },
+  waBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#25D366', paddingVertical: 6, paddingHorizontal: 14, borderRadius: 20, marginBottom: 6 },
+  waLogo: { width: 20, height: 20, marginRight: 6 },
+  waUser: { color: '#FFF', fontWeight: 'bold', fontSize: 14 },
+  supportNum: { fontSize: 16, fontWeight: 'bold', color: '#1B5E20' },
 });
-
