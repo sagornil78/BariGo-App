@@ -22,7 +22,7 @@ export default function PayModal({ visible, onClose, payNumber, payMethod, setPa
             <Text style={m.btnTxt}>পেমেন্ট কনফার্ম করুন</Text>
           </TouchableOpacity>
           <View style={m.supportBox}>
-            <Text style={m.supportTxt}>📞 যেকোনো প্রয়োজনে কল করুন বা Support:</Text>
+            <Text style={m.supportTxt}>📞 যেকোনো প্রয়োজনে whatsapp jogajog korun @sagornil</Text>
             <Text style={m.supportNum}>01611444900</Text>
           </View>
           <TouchableOpacity onPress={onClose} style={{ marginTop: 12 }}>
@@ -47,6 +47,7 @@ const m = StyleSheet.create({
   btn: { backgroundColor: '#1565C0', padding: 12, borderRadius: 8, alignItems: 'center' },
   btnTxt: { color: '#FFF', fontWeight: 'bold', fontSize: 14 },
   supportBox: { marginTop: 12, backgroundColor: '#FFF8E1', padding: 8, borderRadius: 6, borderWidth: 1, borderColor: '#FFE082', alignItems: 'center' },
-  supportTxt: { fontSize: 12, color: '#5D4037' },
+  supportTxt: { fontSize: 12, color: '#5D4037', textAlign: 'center' },
   supportNum: { fontSize: 15, fontWeight: 'bold', color: '#E65100', marginTop: 2 },
 });
+
